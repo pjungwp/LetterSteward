@@ -1,5 +1,11 @@
-# Static site: no build step. Publish the repository root.
+# Static site, no build step. Only public/ is served; tests, samples and the relay source are not.
 [build]
-  edge_functions = "netlify/edge-functions"
-  publish = "."
+  publish = "public"
   command = ""
+  edge_functions = "netlify/edge-functions"
+
+[build.environment]
+  # Passwords are short, human-chosen words, so they can match ordinary text in the app (for example a word that
+  # appears in the interface) and fail the deploy. They are only ever read by the relay, never written into any file.
+  # ANTHROPIC_API_KEY is still scanned.
+  SECRETS_SCAN_OMIT_KEYS = "LETTERSTEWARD_PASSWORDS"

@@ -44,9 +44,9 @@ Same pattern as Dr. Lin's other apps: a navy bar with New letter, **Downloads** 
 ## Develop
 ```
 node tests/unit.js          # engine tests (no dependencies)
-python3 -m http.server      # then open http://localhost:8000
+python3 -m http.server -d public   # then open http://localhost:8000
 ```
 `samples/` holds fictional materials for trying the app: a CV and personal statement, an evaluation with patient details, and a statement with unusual places.
 
 ## Deploy
-Netlify: build command blank, publish directory `/` (see `netlify.toml`).
+Netlify: build command blank, publish directory `public/` (see `netlify.toml`). Only `public/` is served; `netlify/edge-functions/ai.js` runs on the server.

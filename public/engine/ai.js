@@ -1,5 +1,6 @@
-/* LetterSteward — AI drafting (optional). Builds the prompt from scrubbed material only and calls Claude or
-   ChatGPT directly from this browser with the user's own key. Nothing passes through any LetterSteward server. */
+/* LetterSteward — AI drafting (optional). Builds the prompt from scrubbed material only. By default it goes through
+   the app's relay (/api/ai) to Claude on Dr. Lin's account, with the LetterSteward password; the key stays on the
+   server. People can instead call Claude or ChatGPT directly from this browser with their own key. */
 (function (root) {
   'use strict';
   const SUM = (typeof module !== 'undefined' && module.exports) ? require('./summarize.js') : root.LS_SUM;
