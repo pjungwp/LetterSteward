@@ -475,4 +475,6 @@
   });
 
   renderFiles(); updatePrepare(); show('start');
+  // for the header (shell.js): what can be downloaded right now
+  window.LS_APP = { toast, has: () => ({ brief: !!st.brief, letter: !!$('#letter').value.trim() }) };
 })();
