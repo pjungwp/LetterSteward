@@ -112,6 +112,9 @@
   const readFiles = async files => { for (const f of files) await readFile(f); };
   for (const id of ['#fileIn', '#fileIn2']) $(id).addEventListener('change', e => { readFiles([...e.target.files]); e.target.value = ''; });
   const drop = $('#drop');
+  drop.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#fileIn').click(); }
+  });
   ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', e => readFiles([...e.dataTransfer.files]));
