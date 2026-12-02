@@ -78,11 +78,16 @@ t('summary finds CV sections', ['education', 'leadership', 'research', 'publicat
 t('summary finds themes', sum.themes.length >= 4 && sum.themes.some(x => x.key === 'leadership'), sum.themes.map(x => x.key));
 t('summary finds measurable accomplishments', sum.quantified.some(q => /300 uninsured/.test(q.s)));
 t('summary finds leadership roles', sum.leaderRoles.some(r => /Founder/.test(r)));
-const pts = SUM.points(sum);
-t('writing points are produced (max 6)', pts.length >= 3 && pts.length <= 6, pts);
-const pk = SUM.packet(sum);
-t('summary packet contains no learner identifiers', !/Jordan|Whitfield|@example|Brennan/.test(pk));
-t('general letter prompts exist', SUM.TIPS.length >= 5 && pk.includes(SUM.TIPS[0]));
+const br = SUM.brief(std.docs.map((d, i) => ({ name: 'd' + i, kind: docs[i].kind, text: d.text })), 'I supervised [name] for four weeks. [name] calmly ran our hemorrhage drill and taught two interns.');
+t('brief puts the writer observation first', br.points[0].source === 'writer' && br.points[0].sourceLabel === 'Your observation');
+t('brief labels learner materials as the learner\'s account', br.points.filter(p => p.source === 'learner').length >= 3);
+t('brief never surfaces removed health or patient passages', !br.points.some(p => /\[(?:HEALTH|PATIENT) DETAIL\]/.test(p.text)));
+{ const ev = SUM.brief([{ name: 'e', kind: 'eval', text: 'The student was an outstanding team member who communicated clearly with nurses and patients every day.' }], '');
+  t('evaluations are labelled third-party feedback', ev.points.length && ev.points[0].source === 'third'); }
+const qs = SUM.questions(br, ''); t('rule-based questions (2-3) work without AI', qs.length >= 2 && qs.length <= 3, qs);
+const qs2 = SUM.questions(br, 'I supervised [name] for 4 weeks on the inpatient service.'); t('questions skip what the writer already covered', !qs2.some(q => /How do you know/.test(q)), qs2);
+const pk = SUM.briefText(br, {});
+t('brief text contains no learner identifiers', !/Jordan|Whitfield|@example|Brennan/.test(pk));
 
 // ---- strict default ----
 const strict = S.scrubAll(docs, {}).docs.map(d => d.text).join('\n');
@@ -90,17 +95,30 @@ t('strict default removes schools, places and countries', !/Ridgeline|Ohio|Millb
 t('strict default uses [name] for the learner', strict.includes('[name]') && !strict.includes('[LEARNER]'));
 t('strict default neutralizes gendered pronouns', !/\b(?:she|her|he|his)\b/i.test(strict), strict.match(/.{0,20}\b(?:she|her|he|his)\b.{0,20}/gi));
 
+// ---- learner name guess and Saint-named institutions ----
+{ const g = S.guessLearner(docs.map(d => ({ name: 'x.txt', text: d.text })));
+  t('learner name is found from bare name lines at the top', g && g.first === 'Jordan' && g.last === 'Whitfield', g); }
+t('no learner guessed from a heading-only document', S.guessLearner([{ name: 'a', text: 'Personal Statement\n\nI grew up near the sea.' }]) === null);
+{ const d = [{ id: 1, text: 'I watched [name] calm a family at Saint Brigid.', overrides: {} }]; S.detectAll(d, {});
+  t('"Saint X" names are removed even without document context', !/Brigid/.test(S.scrubAll(d, {}).docs[0].text)); }
+{ const d = [{ id: 1, text: 'The patients were kind and the team worked hard every single day on the ward.', overrides: {} }]; S.detectAll(d, {});
+  t('ordinary text is not over-flagged', S.scrubAll(d, {}).docs[0].text === d[0].text, S.scrubAll(d, {}).docs[0].text); }
+
 // ---- AI prompts ----
-const m = { summaryText: pk, docs: [{ name: 'Personal statement 1', text: std.docs[0].text }], purpose: 'OB/GYN residency', length: 400, qa: [{ q: 'What moment stood out?', a: 'She ran the hemorrhage drill.' }] };
+const m = { purpose: 'OB/GYN residency', length: 400, points: br.points.slice(0, 4).map(p => ({ label: p.label, text: p.text, sourceLabel: p.sourceLabel })), docs: [] };
 const msg = AI.build(m, 'neutral');
 t('draft prompt carries privacy and no-retention rules', /do not retain/i.test(msg.system) && /Keep every placeholder exactly/.test(msg.system) && /HIPAA/.test(msg.system) && /FERPA/.test(msg.system));
-t('draft prompt refers to the learner as [name]', /Refer to the learner as \[name\]/.test(msg.system));
-t('draft prompt carries the chosen tone', /Cautiously neutral/.test(msg.system));
-t("draft prompt includes the writer's answers", msg.user.includes('A: She ran the hemorrhage drill.'));
-t('user message holds scrubbed text only', !/Jordan|Whitfield|Brennan|Larkspur/.test(msg.user));
+t('draft prompt forbids invented anecdotes, rankings, quotes, research', /Never invent anecdotes, rankings, comparisons, quotes, numbers, or research contributions/.test(msg.system));
+t("draft prompt keeps learner claims attributed", /Never turn a learner's claim into "I observed"/.test(msg.system));
+t('draft prompt asks for claims to check', /Check these claims/.test(msg.system));
+t('payload labels each point with its source', /\[Your observation\]/.test(msg.user) && /\[Learner’s account\]/.test(msg.user));
+t('payload holds no full documents by default', !/FULL SCRUBBED DOCUMENT/.test(msg.user));
+t('payload holds scrubbed text only', !/Jordan|Whitfield|Brennan|Larkspur/.test(msg.user));
 const q = AI.buildQuestions(m);
-t('question prompt prioritizes unique anecdotes and strengths', /unique anecdote/.test(q.system) && /distinctive strengths/.test(q.system) && !q.user.includes('A: '));
-t('questions are parsed', AI.parseQuestions('Q: One?\nQ: Two?\nnoise').length === 2);
-t('split separates letter and notes', (r => r.letter === 'Dear committee.' && r.notes === '- verify dates')(AI.split('Dear committee.\n---\nNotes for the writer:\n- verify dates')));
+t('coaching asks 2-4 questions about anecdotes, strengths, relationship, reason', /2 to 4/.test(q.system) && /unique anecdote/.test(q.system) && /relationship/.test(q.system) && /reason for the endorsement/.test(q.system) && /never pressure/.test(q.system));
+t('questions are parsed and capped at 4', AI.parseQuestions('Q: 1?\nQ: 2?\nQ: 3?\nQ: 4?\nQ: 5?').length === 4);
+const rv = AI.buildRevision(m, 'Dear committee, [name] is great.', 'warmer');
+t('revision sends the current draft with the action', /warmer/.test(rv.system) && rv.user.includes('CURRENT DRAFT'));
+t('split separates letter and claims', (r => r.letter === 'Dear committee.' && r.notes === '- verify dates')(AI.split('Dear committee.\n---\nCheck these claims:\n- verify dates')));
 
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

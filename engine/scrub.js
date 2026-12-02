@@ -7,7 +7,7 @@
   const D = (typeof module !== 'undefined' && module.exports) ? require('./detect.js') : root.RAO_DETECT;
 
   // ---------- levels ----------
-  const ALWAYS = ['applicant', 'person', 'email', 'phone', 'address', 'id', 'dob', 'url', 'custom', 'progdata', 'patient', 'health'];
+  const ALWAYS = ['applicant', 'person', 'email', 'phone', 'address', 'id', 'dob', 'url', 'custom', 'progdata', 'patient', 'health', 'unusual'];
   const LEVELS = {
     essential: { label: 'Identifiers only', desc: 'Names, contact details, ID numbers, addresses, links, patient details and personal health disclosures.', cats: [] },
     standard: { label: 'Standard (recommended)', desc: 'Identifiers + schools, hospitals, places, dates, writer titles and publication titles.', cats: ['school', 'institution', 'writerTitle', 'geo', 'dates', 'pubs'] },
@@ -51,7 +51,7 @@
     /\b(?:MRN|Medical Record(?: Number| No\.?| #)?|Med(?:ical)? Rec(?:ord)? #|Account(?: Number| No\.?| #)|Acct\.? #|Health Plan(?: ID| Number| No\.?)?|Member ID|Policy(?: Number| No\.?| #)|Encounter(?: ID| #)|Visit(?: ID| #)|Device (?:ID|Serial(?: Number)?)|Serial (?:Number|No\.?|#))\s*[:#]?\s*[A-Z0-9][A-Z0-9\-]{3,20}\b/g,
     /\b(?:Room|Rm\.?|Bed|Bay|Unit|Ward|Exam Room|OR|Suite)\s*#?\s*\d{1,4}[A-Z]?\b(?=[^\n]{0,60}\b(?:patient|admitted|delivered|labor|surgery|bedside|nurse|family|code|rounds|she|he|they)\b)/gi,
     /\b(?:patient|pt\.?|client)\s+(?:named|called|initials|known as)?\s*(?:(?:Mr|Mrs|Ms|Miss|Mx)\.?\s+)?(?:[A-Z]\.\s?){1,3}(?=[\s,;:)]|$)/g,
-    /\b(?:Mr|Mrs|Ms|Miss|Mx)\.?\s+[A-Z]\.(?=[\s,;:)]|$)/g,
+    /\b(?:Mr|Mrs|Ms|Miss|Mx)\.?\s+[A-Z]\.(?:\s?[A-Z]\.){0,2}(?=[\s,;:)]|$)/g,
     /\b(?:\d{1,3}\.){3}\d{1,3}\b/g,
     /\b(?:license plate|plate number|VIN)\s*[:#]?\s*[A-Z0-9\-]{4,17}\b/gi,
   ];
@@ -60,7 +60,45 @@
     for (const r of PATIENT_RE) { r.lastIndex = 0; for (const m of text.matchAll(r)) out.push({ s: m.index, e: m.index + m[0].length, cat: 'patient', conf: 'high' }); }
     return out;
   }
-  const extra = text => [...patientSpans(text), ...healthSpans(text)];
+  // places the dictionaries don't know ("Övörkhangai Province", "Sükhbaatar Square")
+  const PLACE_RE = /(?<![\p{L}])\p{Lu}[\p{L}'’\-]+(?:[ \t]+\p{Lu}[\p{L}'’\-]+){0,2}[ \t]+(?:Square|Province|Prefecture|Region|District|Oblast|Governorate|Municipality|Village|Township|Canton|Territory|Island|Islands|Mountains?|River|Valley|Reservation|Pueblo|Barrio|Neighborhood|Neighbourhood)(?![\p{L}])/gu;
+  // nationalities and languages missing from the demographic list
+  const DEMONYMS = 'Afghan Albanian Algerian Argentine Argentinian Armenian Australian Austrian Azerbaijani Bangladeshi Belarusian Belgian Bolivian Bosnian Brazilian British Bulgarian Burmese Cameroonian Canadian Chilean Colombian Congolese Costa Rican Croatian Cuban Czech Danish Dominican Dutch Ecuadorian Egyptian Emirati English Estonian Ethiopian Fijian Finnish French Georgian German Ghanaian Greek Guatemalan Guyanese Honduran Hungarian Icelandic Indonesian Iranian Iraqi Irish Israeli Italian Ivorian Jamaican Japanese Jordanian Kazakh Kenyan Kurdish Kuwaiti Kyrgyz Lao Laotian Latvian Lebanese Liberian Libyan Lithuanian Malagasy Malaysian Malian Maltese Mexican Moldovan Mongolian Montenegrin Moroccan Mozambican Namibian Nepalese Nicaraguan Nigerien Norwegian Omani Palestinian Panamanian Paraguayan Persian Peruvian Polish Portuguese Puerto Rican Qatari Romanian Russian Rwandan Salvadoran Samoan Saudi Scottish Senegalese Serbian Sierra Leonean Singaporean Slovak Slovenian Spanish Sudanese Swedish Swiss Syrian Tajik Tamil Tanzanian Tibetan Tongan Trinidadian Tunisian Turkish Turkmen Ugandan Ukrainian Uruguayan Uzbek Venezuelan Welsh Yemeni Zambian Zimbabwean Amharic Arabic Bengali Cantonese Farsi Hebrew Hindi Igbo Kannada Khmer Malayalam Mandarin Marathi Oromo Pashto Quechua Swahili Tagalog Telugu Tigrinya Twi Urdu Wolof Yiddish Yoruba Zulu Creole Patois';
+  const DEMONYM_RE = new RegExp(`(?<![\\p{L}])(?:${DEMONYMS.split(' ').sort((a, b) => b.length - a.length).join('|')})(?![\\p{L}])`, 'gu');
+  // capitalized words with letters outside basic English (Sükhbaatar, Benítez) are likely names or places: flag for review
+  const UNUSUAL_RE = /(?<![\p{L}\[])\p{Lu}[\p{L}'’\-]*[À-ÖØ-öø-ÿĀ-ž][\p{L}'’\-]*(?![\p{L}])/gu;
+  function placeSpans(text) {
+    const out = [];
+    for (const m of text.matchAll(PLACE_RE)) out.push({ s: m.index, e: m.index + m[0].length, cat: 'geo', conf: 'high' });
+    for (const m of text.matchAll(DEMONYM_RE)) out.push({ s: m.index, e: m.index + m[0].length, cat: 'demographic', conf: 'high' });
+    for (const m of text.matchAll(UNUSUAL_RE)) out.push({ s: m.index, e: m.index + m[0].length, cat: 'unusual', conf: 'review' });
+    // "Saint Brigid", "St. Luke's": hospitals, schools and towns are usually named this way
+    for (const m of text.matchAll(SAINT_RE)) out.push({ s: m.index, e: m.index + m[0].length, cat: 'institution', conf: 'high' });
+    return out;
+  }
+  const SAINT_RE = /\b(?:Saint|St\.)[ \t]+[A-Z][a-z]+(?:['’]s)?(?:[ \t]+(?:Medical Center|Hospital|Health|University|College|School|Clinic|Church))?/g;
+
+  // the learner's name: labelled fields first, then a bare name line at the top of a document (most CVs and statements)
+  const NOT_NAME = /^(?:Personal|Statement|Curriculum|Vitae|Resume|Résumé|Letter|Evaluation|Recommendation|Summary|Medical|Student|Performance|Dear|To|Clerkship|Internal|Medicine|Application|Research|Experience|Education|Contact|Page|Draft|Final|Narrative|Comments)$/i;
+  function guessLearner(docs) {
+    for (const d of docs) { const g = D.guessApplicant(d.name, d.text); if (g && g.first && g.last) return { first: g.first, middle: g.middle || '', last: g.last }; }
+    const votes = new Map();
+    for (const d of docs) {
+      const t = d.text || '', head = t.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 5);
+      for (const line of head) {
+        const m = line.match(/^([A-Z][a-z'’\-]+)(?:[ \t]+([A-Z][a-z'’\-]+|[A-Z]\.))?[ \t]+([A-Z][a-z'’\-]+)$/);
+        if (!m || [m[1], m[2], m[3]].some(w => w && NOT_NAME.test(w))) continue;
+        const k = m[1] + ' ' + m[3], v = votes.get(k) || { first: m[1], middle: m[2] && !/\.$/.test(m[2]) ? m[2] : '', last: m[3], n: 0 };
+        v.n += 1 + (new RegExp('\\b' + m[1] + '|' + m[3], 'i').test((t.match(/[\w.+-]+@[\w-]+\.[\w.]+/) || [''])[0]) ? 1 : 0);
+        if (m[2] && !/\.$/.test(m[2])) v.middle = m[2];
+        votes.set(k, v);
+        break;
+      }
+    }
+    const best = [...votes.values()].sort((a, b) => b.n - a.n)[0];
+    return best ? { first: best.first, middle: best.middle, last: best.last } : null;
+  }
+  const extra = text => [...patientSpans(text), ...healthSpans(text), ...placeSpans(text)];
 
   // ---------- detection over a set of documents (two passes: detect → learn names/places → detect again) ----------
   const spKey = sp => sp.s + ':' + sp.e;
@@ -176,7 +214,7 @@
     return String(text).replace(/\[(?:name|PERSON \d+|SCHOOL \d+|INSTITUTION \d+)\]/g, (m) => { const k = key && key.get(m); return k ? k.orig : m; });
   }
 
-  const API = { LEVELS, ALWAYS, catsFor, healthSpans, patientSpans, detectAll, isOn, spKey, scrubAll, render, placeholder, validate, restore, CATS: D.CATS };
+  const API = { guessLearner, LEVELS, ALWAYS, catsFor, healthSpans, patientSpans, detectAll, isOn, spKey, scrubAll, render, placeholder, validate, restore, CATS: D.CATS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.LS_SCRUB = API;
 })(typeof self !== 'undefined' ? self : this);

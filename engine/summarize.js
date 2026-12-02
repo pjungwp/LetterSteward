@@ -82,11 +82,11 @@
         const n = wc(s); if (n < 5) continue;
         const key = s.toLowerCase().replace(/\W+/g, ' ').trim(); if (seen.has(key)) continue; seen.add(key);
         const hits = themeHits(s);
-        for (const [k, c] of hits) { theme[k].score += c * w; theme[k].evidence.push({ s, score: c * w + (ACTION.test(s) ? 1 : 0) + (NUM.test(s) ? 1 : 0), doc: d.name }); }
-        if (NUM.test(s) && (ACTION.test(s) || hits.length) && n <= 60) quantified.push({ s, doc: d.name });
-        if ((d.kind === 'ps' || d.kind === 'notes' || d.kind === 'other') && n >= 10 && n <= 45 && !VAGUE.test(s)) {
+        for (const [k, c] of hits) { theme[k].score += c * w; theme[k].evidence.push({ s, score: c * w + (ACTION.test(s) ? 1 : 0) + (NUM.test(s) ? 1 : 0), doc: d.name, kind: d.kind }); }
+        if (NUM.test(s) && (ACTION.test(s) || hits.length) && n <= 60) quantified.push({ s, doc: d.name, kind: d.kind });
+        if ((d.kind === 'ps' || d.kind === 'notes' || d.kind === 'other' || d.kind === 'eval') && n >= 10 && n <= 45 && !VAGUE.test(s)) {
           const sc = hits.reduce((a, [, c]) => a + c, 0) + (ACTION.test(s) ? 2 : 0) + (NUM.test(s) ? 1 : 0) + (/\b(?:I|my|we)\b/.test(s) ? 0.5 : 0) + (/\b(?:because|taught me|learned|realized|showed me|why)\b/i.test(s) ? 1.5 : 0) + (d.kind === 'notes' ? 2 : 0);
-          quotable.push({ s, score: sc, doc: d.name });
+          quotable.push({ s, score: sc, doc: d.name, kind: d.kind });
         }
       }
     }
@@ -115,38 +115,68 @@
     neutral: { label: 'Neutral', guide: 'Cautiously neutral: factual, measured and verifiable. Describes the role and observed performance without superlatives, and stays fair.' },
   };
 
-  // general reference-letter prompts, true for any learner
-  const TIPS = [
-    'How do you know them? Role, setting, how long, how closely.',
-    'One story only you can tell: a specific moment you saw yourself.',
-    'What sets them apart from peers at the same level? Be concrete.',
-    'Show growth: feedback you gave and what they did with it.',
-    'How do patients, peers or the team respond to them?',
-    'Close with a clear level of endorsement for the specific role.',
-  ];
+  // ---------- writing brief: short, editable points with provenance ----------
+  const SOURCES = { writer: 'Your observation', learner: 'Learner’s account', third: 'Third-party feedback' };
+  const sourceOf = kind => kind === 'notes' ? 'writer' : kind === 'eval' ? 'third' : 'learner';
+  const KIND_LABEL = { ps: 'personal statement', cv: 'CV', eval: 'evaluation / prior letter', other: 'document', notes: 'your notes' };
+  const sensitive = q => /\[(?:HEALTH|PATIENT) DETAIL\]/.test(q);
+  const hash = t => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return 'p' + (h >>> 0).toString(36); };
+  const clip = (t, n = 240) => t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t;
+  function bestLabel(text) { const h = themeHits(text).sort((a, b) => b[1] - a[1])[0]; return h ? THEMES[h[0]].label : null; }
 
-  // writing points drawn from this learner's materials (short)
-  function points(sum) {
-    const out = [], used = q => out.some(o => o.quote === q), sensitive = q => /\[(?:HEALTH|PATIENT) DETAIL\]/.test(q);
-    // one quote per theme, never the same quote twice, never a removed health or patient passage
-    for (const t of sum.themes) { if (out.length >= 3) break; const e = t.evidence.find(x => !used(x.s) && !sensitive(x.s)); if (e) out.push({ label: t.label, quote: e.s }); }
-    for (const q of sum.quantified.filter(x => !used(x.s) && !sensitive(x.s)).slice(0, 2)) out.push({ label: 'Accomplishment', quote: q.s });
-    { const r = sum.leaderRoles.find(x => !used(x)); if (r) out.push({ label: 'Leadership role', quote: r }); }
-    const own = sum.quotable.find(q => !used(q.s) && !sensitive(q.s));
-    if (own) out.push({ label: 'In their words', quote: own.s });
-    return out.slice(0, 6);
+  // docs: scrubbed [{ name, kind, text }]; observations: scrubbed writer notes (string)
+  function brief(docs, observations) {
+    const sum = summarize(docs.filter(d => d.kind !== 'notes'));
+    const pts = [], used = new Set();
+    const add = (label, text, kind, docName) => { const t = String(text || '').trim(); if (!t || used.has(t) || sensitive(t)) return; used.add(t); const src = sourceOf(kind); pts.push({ id: hash(src + t), label, text: clip(t), source: src, sourceLabel: SOURCES[src], from: KIND_LABEL[kind] || 'document', doc: docName }); };
+    // the writer's own observations come first, one point per paragraph or line
+    for (const para of String(observations || '').split(/\n+/).map(x => x.trim()).filter(x => x.split(/\s+/).length >= 3)) add(bestLabel(para) || 'Your observation', para, 'notes');
+    // then one point per theme from the materials (no scores shown), third-party feedback preferred
+    for (const t of sum.themes) {
+      const ev = t.evidence.filter(e => !used.has(e.s) && !sensitive(e.s)).sort((a, b) => (b.kind === 'eval') - (a.kind === 'eval') || b.score - a.score)[0];
+      if (ev) add(t.label, ev.s, ev.kind, ev.doc);
+    }
+    for (const q of sum.quantified) add('Measurable accomplishment', q.s, q.kind, q.doc);
+    for (const q of sum.quotable) add(bestLabel(q.s) || 'In their own words', q.s, q.kind, q.doc);
+    const writer = pts.filter(p => p.source === 'writer'), rest = pts.filter(p => p.source !== 'writer');
+    return { points: [...writer, ...rest].slice(0, 10), sum };
   }
 
-  // ---------- plain-text summary ----------
-  function packet(sum) {
-    const L = ['LetterSteward summary (scrubbed: bracketed placeholders replace removed details)', ''];
-    L.push('WRITING POINTS'); for (const p of points(sum)) L.push(`- ${p.label}: ${p.quote}`); L.push('');
-    if (sum.sections.length) { L.push('AT A GLANCE'); for (const s of sum.sections) L.push(`- ${s.label}: ${s.items.slice(0, 3).join(' | ')}${s.items.length > 3 ? ` (+${s.items.length - 3})` : ''}`); L.push(''); }
-    L.push('LETTER PROMPTS'); for (const t of TIPS) L.push(`- ${t}`);
+  // rule-based questions chosen from gaps in what the writer has said (work without AI)
+  function questions(brief, observations) {
+    const obs = String(observations || ''), out = [];
+    const hasRelationship = /\b(?:supervis|worked with|work with|rotation|clerkship|weeks?|months?|years?|attending|mentor|course|taught|teach|precept|advis|PI\b|lab)/i.test(obs);
+    const hasStory = sentences(obs).some(s => wc(s) >= 15 && /\b(?:when|after|once|during|one day|I (?:saw|watched|noticed|remember))\b/i.test(s));
+    if (!hasRelationship) out.push('How do you know [name]: your role, the setting, and for how long?');
+    if (!hasStory) out.push('What did you see [name] do that changed your opinion of them?');
+    const top = (brief.sum.themes[0] || {}).label;
+    if (top && !obs) out.push(`Their materials emphasize ${top.toLowerCase()}. Did you see that yourself? What happened?`);
+    out.push('Can you recall [name]’s words or actions in one patient or team interaction?');
+    out.push('Which strength impressed you most, even if it sounds ordinary as an adjective? What did it look like in practice?');
+    return out.slice(0, 3);
+  }
+
+  // short structure shown beside the editor
+  const STRUCTURE = [
+    'Who you are and what you are recommending [name] for',
+    'How you know them: role, setting, how long',
+    'One specific story you saw yourself',
+    'Their distinctive strengths, each with evidence',
+    'A clear closing endorsement',
+  ];
+
+  // plain-text writing brief for download
+  function briefText(b, opt = {}) {
+    const L = ['LetterSteward writing brief', '(Assisted privacy review: bracketed placeholders replace details that were removed. Check before sharing.)', ''];
+    if (opt.purpose) L.push(`Letter purpose: ${opt.purpose}`, '');
+    const used = (opt.points || b.points).filter(p => p.use !== false && !p.dismissed);
+    L.push('POINTS WORTH USING'); for (const p of used) L.push(`- ${p.label}: ${p.text}`, `    (${p.sourceLabel}, ${p.from})`); L.push('');
+    if (opt.answers && opt.answers.length) { L.push('YOUR ANSWERS'); for (const a of opt.answers) L.push(`- ${a.q}`, `    ${a.a}`); L.push(''); }
+    L.push('SUGGESTED STRUCTURE'); STRUCTURE.forEach((x, i) => L.push(`${i + 1}. ${x}`));
     return L.join('\n');
   }
 
-  const API = { THEMES, TONES, TIPS, parseSections, sentences, summarize, points, packet };
+  const API = { THEMES, TONES, SOURCES, STRUCTURE, parseSections, sentences, summarize, brief, questions, briefText };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.LS_SUM = API;
 })(typeof self !== 'undefined' ? self : this);

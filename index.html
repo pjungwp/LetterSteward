@@ -4,124 +4,188 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LetterSteward</title>
-  <meta name="description" content="Scrub learner documents of sensitive details, summarize them into writing points, and draft reference letters with optional AI assist.">
+  <meta name="description" content="Turn a learner's materials into a private writing brief for a reference letter. AI help is optional.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="top">
-    <div class="brand"><img src="icon.svg" alt="" width="26" height="26"><strong>LetterSteward</strong></div>
-    <div class="top-actions">
-      <button class="ghost" id="btnAbout">Privacy</button>
-      <button class="ghost" id="btnClear">Clear</button>
-    </div>
+    <button class="brand" id="btnHome" title="Back to the brief"><img src="icon.svg" alt="" width="24" height="24">LetterSteward</button>
+    <nav class="top-actions">
+      <button class="ghost" id="btnNew">New letter</button>
+      <button class="ghost" id="btnHelp">Privacy &amp; help</button>
+    </nav>
   </header>
 
   <main>
-    <!-- 1. Upload -->
-    <section class="card">
-      <h2><span class="n">1</span> Upload</h2>
+    <!-- ============ START ============ -->
+    <section class="view" id="v-start">
+      <h1>Write a reference letter that sounds like you.</h1>
+      <p class="lede">Add the learner’s materials. LetterSteward prepares a private writing brief; you decide whether to use AI.</p>
+
       <label class="drop" id="drop">
         <input type="file" id="fileIn" multiple accept=".pdf,.docx,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
-        <b>Drop files or click to choose</b><span>PDF, Word, text: personal statement, CV, evaluations…</span>
+        <b>Add documents</b><span>Personal statement, CV, evaluations, prior letters · PDF, DOCX or text</span>
       </label>
-      <div class="row">
-        <button class="link" id="btnPaste">or paste text</button>
-        <input id="lnName" placeholder="Learner's name (optional, helps scrubbing)" autocomplete="off">
-      </div>
+      <div class="under-drop"><button class="link" id="btnPaste">Paste text instead</button></div>
       <div id="files" class="files"></div>
+      <p class="privacy-line">Files are processed in this browser. Nothing is sent to an AI provider unless you choose to send it.</p>
+
+      <label class="field">Your observations <span class="opt">optional</span>
+        <textarea id="obs" rows="4" placeholder="What did you personally see? Rough notes are fine."></textarea>
+      </label>
+      <div class="two">
+        <label class="field">Letter purpose <span class="opt">optional</span><input id="purpose" placeholder="e.g. Dermatology research fellowship"></label>
+        <label class="field">Learner’s name <span class="opt">optional, becomes [name]</span><input id="lnName" autocomplete="off" placeholder="Found automatically if left blank"></label>
+      </div>
+      <div class="actions"><button class="primary big" id="btnPrepare" disabled>Prepare writing brief</button></div>
     </section>
 
-    <!-- 2. Scrubbed -->
-    <section class="card hidden" id="secScrub">
-      <div class="head">
-        <h2><span class="n">2</span> Scrubbed</h2>
-        <span id="scrubStatus" class="status"></span>
+    <!-- ============ BRIEF ============ -->
+    <section class="view hidden" id="v-brief">
+      <div class="strip">
+        <span id="stripText"></span>
+        <span class="strip-btns"><button class="small" id="btnPrivacy">Review privacy</button><button class="small" id="btnDocs">Manage documents</button></span>
       </div>
-      <div class="tabs" id="docTabs"></div>
-      <div class="doc-view" id="docView"></div>
-      <div class="row small-row">
-        <span class="muted">Click a highlight to keep or remove it.</span>
-        <span class="inline"><input id="addTerm" placeholder="Also remove…"><button id="btnAddTerm">Remove</button></span>
-        <button id="btnDlScrubbed">Download</button>
+
+      <div class="card">
+        <h2>Points worth using</h2>
+        <div id="points"></div>
+        <button class="link" id="btnMore" hidden></button>
+      </div>
+
+      <div class="card">
+        <h2>Make it personal</h2>
+        <p class="hint">Your own observations make the letter. Answers become points labelled “Your observation”.</p>
+        <div id="qs"></div>
+      </div>
+
+      <div class="actions">
+        <button class="link" id="btnDlBrief">Download writing brief</button>
+        <button id="btnAI">Ask AI to help</button>
+        <button class="primary big" id="btnWrite">Start writing</button>
       </div>
     </section>
 
-    <!-- 3. Summary -->
-    <section class="card hidden" id="secSum">
-      <div class="head">
-        <h2><span class="n">3</span> Summary &amp; writing points</h2>
-        <span class="btns"><button id="btnCopy">Copy</button><button id="btnDl">Download</button></span>
+    <!-- ============ PRIVACY REVIEW ============ -->
+    <section class="view hidden wide" id="v-privacy">
+      <div class="panel-head"><button class="back" data-back>← Back to brief</button><h2>Review removed details</h2></div>
+      <p class="hint">Assisted privacy review. Rules can miss things, especially distinctive stories, so read the text before sharing it.</p>
+      <div class="two">
+        <div class="card tight"><h3>Removed automatically</h3><div id="removedCats" class="chips"></div></div>
+        <div class="card tight"><h3>Please check <span id="checkCount" class="count"></span></h3><div id="checkList"></div></div>
       </div>
-      <div class="cols">
-        <div><h3>Writing points</h3><div id="points"></div></div>
+      <div class="card">
+        <div class="tabs" id="docTabs"></div>
+        <div class="doc-view" id="docView"></div>
+        <div class="row">
+          <span class="inline grow"><input id="addTerm" placeholder="Remove another word or phrase"><button id="btnAddTerm">Remove</button></span>
+          <button id="btnDlScrubbed">Download scrubbed text</button>
+        </div>
+        <details class="adv"><summary>Advanced settings</summary>
+          <div id="levels" class="levels"></div>
+          <div id="cats" class="cats"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ============ DOCUMENTS ============ -->
+    <section class="view hidden" id="v-docs">
+      <div class="panel-head"><button class="back" data-back>← Back to brief</button><h2>Documents</h2></div>
+      <div class="card"><div id="docRows"></div>
+        <div class="row"><label class="btn">Add documents<input type="file" id="fileIn2" multiple accept=".pdf,.docx,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label><button id="btnPaste2">Paste text</button></div>
+      </div>
+      <div class="card">
+        <label class="field">Your observations<textarea id="obs2" rows="4"></textarea></label>
+        <label class="field">Letter purpose<input id="purpose2"></label>
+        <label class="field">Learner’s name<input id="lnName2" autocomplete="off"></label>
+      </div>
+    </section>
+
+    <!-- ============ EDITOR ============ -->
+    <section class="view hidden wide" id="v-editor">
+      <div class="panel-head"><button class="back" data-back>← Back to brief</button><h2>Your letter</h2></div>
+      <div class="editor">
         <div>
-          <h3>Letter prompts</h3><ol id="tips" class="tips"></ol>
-          <h3>At a glance</h3><ul id="glance" class="glance"></ul>
+          <textarea id="letter" placeholder="Start writing here. Placeholders like [name] can be filled in at the end."></textarea>
+          <div class="row">
+            <button id="btnFill">Fill in real names</button>
+            <button id="btnCopyLetter">Copy</button>
+            <button id="btnDlLetter">Download</button>
+          </div>
         </div>
+        <aside>
+          <h3>Suggested structure</h3><ol id="structure" class="structure"></ol>
+          <h3>Your selected points</h3><div id="sidePoints"></div>
+        </aside>
       </div>
-      <div class="ai-cta"><button class="primary big" id="btnAI">✨ AI assist</button></div>
     </section>
 
-    <!-- 4. AI assist -->
-    <section class="card hidden" id="secAI">
-      <div class="head"><h2>✨ AI assist</h2><button class="ghost" id="btnAIClose" aria-label="Close AI assist">✕</button></div>
-      <p class="warn">Only the scrubbed text above is sent. Check it for anything identifying first (PHI, FERPA, HIPAA).</p>
-      <div class="row">
-        <select id="aiProvider" aria-label="AI provider"></select>
-        <input id="aiKey" type="password" autocomplete="off" spellcheck="false" aria-label="API key">
-        <label class="check"><input type="checkbox" id="aiRemember"> remember key</label>
-        <details class="mini"><summary>model</summary><input id="aiModel" autocomplete="off" aria-label="Model"></details>
-      </div>
-      <input id="aiFor" class="full" placeholder="Letter is for… (optional, e.g. OB/GYN residency)">
-
-      <div class="ai-step">
-        <div class="head"><h3>Questions to strengthen the letter</h3><button id="btnAsk">Ask me questions</button></div>
-        <div id="qa"></div>
-      </div>
-
-      <div class="ai-step">
-        <div class="head">
-          <h3>Drafts</h3>
-          <span class="row">
-            <span class="chips" id="tones"></span>
-            <button class="primary" id="btnDraft">Write drafts</button>
-          </span>
+    <!-- ============ AI ============ -->
+    <section class="view hidden" id="v-ai">
+      <div class="panel-head"><button class="back" data-back>← Back to brief</button><h2>Ask AI to help me strengthen this letter</h2></div>
+      <div class="card tight">
+        <div class="row">
+          <input id="aiKey" type="password" autocomplete="off" spellcheck="false" class="grow">
+          <span class="muted small" id="provLine"></span>
         </div>
-        <label class="check right hidden" id="restoreWrap"><input type="checkbox" id="restoreNames"> show real names (this device only)</label>
-        <div class="draft-grid" id="drafts"></div>
+        <details class="adv"><summary>More options</summary>
+          <div class="two">
+            <label class="field">Provider<select id="aiProvider"></select></label>
+            <label class="field">Model<input id="aiModel" autocomplete="off"></label>
+            <label class="field">Tone<select id="aiTone"></select></label>
+            <label class="field">Length (words)<input id="aiLen" type="number" min="150" max="1000" step="50" value="400"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="aiCompare"> Compare three tones side by side</label>
+          <label class="check"><input type="checkbox" id="aiRemember"> Remember my key in this browser</label>
+        </details>
       </div>
+
+      <div class="choices" id="choices">
+        <button class="choice" id="btnCoach"><b>Ask me better questions</b><span>Recommended. 2–4 questions to find your best story.</span></button>
+        <button class="choice" id="btnDraft"><b>Draft from my approved points</b><span>One editable draft with claims to check.</span></button>
+      </div>
+
+      <div class="card hidden" id="coach"></div>
+      <div class="hidden" id="draftArea"></div>
     </section>
   </main>
+
+  <!-- highlight menu in the privacy review -->
+  <div class="pop hidden" id="pop" role="menu"></div>
 
   <dialog id="dlgPaste">
     <form method="dialog" class="dlg">
       <h2>Paste text</h2>
-      <textarea id="pasteText" rows="14" placeholder="Paste here"></textarea>
+      <textarea id="pasteText" rows="14" placeholder="Paste a personal statement, CV, evaluation…"></textarea>
       <div class="btns end"><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary">Add</button></div>
     </form>
   </dialog>
 
-  <dialog id="dlgGate">
+  <dialog id="dlgSend">
     <form method="dialog" class="dlg">
-      <h2>Send scrubbed text to <span id="gateProv"></span>?</h2>
-      <div id="gateIssues"></div>
-      <label class="check"><input type="checkbox" id="gateChk"> I checked the scrubbed text: no identifiers, no patient or health information, and sharing it fits FERPA, HIPAA and the learner's consent.</label>
-      <p class="muted small">The model is told not to keep or reuse anything, but the provider's own policy decides retention.</p>
-      <div class="btns end"><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary" id="gateOk" disabled>Send</button></div>
+      <h2>Exactly what will be sent</h2>
+      <p class="hint">Untick or edit anything you don’t want to send. Check your institution’s rules, and the learner’s permission where education records are involved (FERPA). The provider’s own policy decides what it keeps: <a id="policyLink" target="_blank" rel="noopener noreferrer">read it</a>.</p>
+      <div id="sendBlock"></div>
+      <div id="sendItems" class="send-items"></div>
+      <label class="check"><input type="checkbox" id="sendDocs"> Also send the full scrubbed documents</label>
+      <div class="btns end">
+        <button value="privacy" formnovalidate>Back to privacy review</button>
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="ok" class="primary" id="sendOk">Send</button>
+      </div>
     </form>
   </dialog>
 
-  <dialog id="dlgAbout">
+  <dialog id="dlgHelp">
     <form method="dialog" class="dlg prose">
-      <h2>Privacy</h2>
+      <h2>Privacy &amp; help</h2>
       <ul>
-        <li>No server and no account. Files are read and scrubbed in this browser tab and kept only in memory. Closing or reloading the tab erases them.</li>
-        <li>Scrubbing is rule-based. It removes names, contact details, IDs, addresses, cities, states, countries, schools, hospitals, dates, titles, publications, gender, demographics, age, visa status, patient details and personal health disclosures. An independent check scans the result.</li>
-        <li>The summary and writing points are built by rules. No AI is used for them.</li>
-        <li>AI assist is optional. It sends only the scrubbed text, straight from your browser to Anthropic or OpenAI, using your own API key. File names are never sent. The text is re-checked for names and contact details before it is sent.</li>
-        <li>Real names can be filled back into drafts on this device only.</li>
-        <li>Rules can miss things. You are the final check.</li>
+        <li><b>No server.</b> Files are read in this browser tab and kept only in memory. Closing the tab erases them.</li>
+        <li><b>Assisted privacy review, not a guarantee.</b> Rules remove names, contact details, IDs, addresses, cities, states, countries, schools, hospitals, dates, titles, publications, gender, demographics, age, visa status, patient details and personal health details. The learner becomes [name]. Rules can miss free-text clues, so review the text yourself.</li>
+        <li><b>The writing brief is built by rules</b>, not AI. Each point shows where it came from: your observation, the learner’s account, or third-party feedback.</li>
+        <li><b>AI is optional.</b> Before anything is sent you see exactly what goes: by default only your approved points and answers, never file names. It goes straight from your browser to the provider you pick, with your own key, which is kept in memory unless you choose to remember it. A prompt cannot control what a provider retains; its policy does.</li>
+        <li><b>Real names</b> can be filled back into your letter on this device only.</li>
       </ul>
       <div class="btns end"><button value="ok" class="primary">Close</button></div>
     </form>

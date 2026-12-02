@@ -24,59 +24,76 @@
     PRIVACY_RULES,
   ].join('\n');
 
-  // step 1: questions that draw out what only this writer knows
+  const HONESTY = [
+    'HONESTY RULES:',
+    '- Never invent anecdotes, rankings, comparisons, quotes, numbers, or research contributions.',
+    "- Each point is labelled with its source. Only points labelled \"Your observation\" may be written as something the writer saw. Write \"Learner's account\" points as the learner's own report (for example, \"[name] describes…\", \"In their personal statement…\") and \"Third-party feedback\" as what others reported. Never turn a learner's claim into \"I observed\".",
+    '- Where the letter needs a detail that is missing, insert a bracketed prompt such as [ADD A SPECIFIC EXAMPLE OF …].',
+  ].join('\n');
+
+  // coaching: 2-4 questions that draw out what only this writer knows
   function questionsSystem() {
     return [
-      BASE('Your job now is to ask the writer questions, not to write the letter.'),
+      BASE('Your job now is to coach the writer with questions, not to write the letter.'),
       '',
-      'Ask 5 to 7 short, specific questions that will make the letter stronger. Prioritize:',
-      '1. a unique anecdote the writer personally witnessed (a specific moment, what happened, what the learner did, the result);',
-      '2. distinctive strengths that set this learner apart from peers, with evidence;',
-      '3. concrete comparisons the writer can stand behind;',
-      '4. gaps or vague claims in the material that a specific example would fix.',
-      'Tie each question to something in the material where possible. Never ask for names, dates, places, health or other identifying details.',
+      'Ask 2 to 4 short, specific questions, most important first. Each must be answerable on its own in a few sentences. Prioritize:',
+      '1. a unique anecdote the writer personally witnessed;',
+      '2. a strength the writer observed, and what it looked like in practice;',
+      "3. the writer's relationship to the learner (role, setting, how long);",
+      '4. the reason for the endorsement.',
+      'Build on what the writer already said (for example: "You said [name] learns quickly. What was one task they handled better by the end of your time together?"). The writer may not remember; never pressure them to invent an example. Never ask for names, dates, places, health or other identifying details.',
       'OUTPUT FORMAT: one question per line, each starting with "Q: ". Nothing else.',
     ].join('\n');
   }
   function parseQuestions(text) {
     const qs = String(text || '').split('\n').map(l => l.trim()).filter(l => /^Q:\s*/i.test(l)).map(l => l.replace(/^Q:\s*/i, '').trim()).filter(Boolean);
-    return qs.length ? qs : String(text || '').split('\n').map(l => l.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, '').trim()).filter(l => l.endsWith('?'));
+    return (qs.length ? qs : String(text || '').split('\n').map(l => l.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, '').trim()).filter(l => l.endsWith('?'))).slice(0, 4);
   }
 
-  // step 2: drafts
-  function system(toneKey) {
+  const CHECK_FORMAT = 'OUTPUT FORMAT: the letter text only (no title, no markdown). Then a line with three hyphens (---), then "Check these claims:" with up to 5 short bullets naming statements the writer must verify, especially any that rest only on the learner\'s own account.';
+
+  function system(toneKey, length) {
     const tone = SUM.TONES[toneKey] || SUM.TONES.balanced;
     return [
       BASE('You write a first draft the writer will edit and verify.'),
       '',
+      HONESTY,
+      '',
       'WRITING RULES:',
       `- Tone: ${tone.guide}`,
-      "- First person, as the writer. Build the letter around the writer's own anecdotes and the learner's most distinctive strengths, not a list of CV items.",
-      "- Use only facts in the material and the writer's answers. Do not invent experiences, numbers, rankings or quotes. Where a detail is missing, insert a bracketed prompt such as [ADD A SPECIFIC EXAMPLE OF …].",
-      '- Prefer specific observed behavior to adjectives.',
+      `- About ${length || 400} words. First person, as the writer.`,
+      "- Build the letter around the writer's own observations and the learner's most distinctive strengths, not a list of CV items. Prefer specific behavior to adjectives.",
       '',
-      'OUTPUT FORMAT: the letter text only (no title, no markdown). Then a line with three hyphens (---), then "Notes for the writer:" with up to 4 short bullets on what to fill in or verify.',
+      CHECK_FORMAT,
     ].join('\n');
   }
-
-  // material: { summaryText, docs: [{name, text}], purpose, length, qa: [{q, a}] }
-  function userMessage(m, forQuestions) {
-    const parts = [];
-    parts.push(`Letter is for: ${m.purpose || '[not specified]'}`);
-    if (!forQuestions) parts.push(`Target length: about ${m.length || 450} words.`);
-    const qa = (m.qa || []).filter(x => x.a && x.a.trim());
-    if (qa.length && !forQuestions) { parts.push('', "WRITER'S ANSWERS (scrubbed; the most important input):"); for (const x of qa) parts.push(`Q: ${x.q}`, `A: ${x.a}`); }
-    parts.push('', "SUMMARY OF THE LEARNER'S MATERIALS (scrubbed):", m.summaryText || '[none]');
-    for (const d of m.docs || []) parts.push('', `DOCUMENT: ${d.name} (scrubbed)`, d.text);
-    return parts.join('\n');
+  const REVISIONS = {
+    warmer: 'Make the letter warmer and more personal, without adding any new facts or superlatives that are not supported.',
+    concise: 'Make the letter more concise: cut repetition and generic phrases, keep every specific example.',
+    opening: 'Strengthen the opening: lead with the writer\'s clearest endorsement and the most distinctive specific point. Keep the rest unless it needs to change to fit.',
+  };
+  function reviseSystem(action) {
+    return [BASE('You revise the writer\'s current draft.'), '', HONESTY, '', `TASK: ${REVISIONS[action] || REVISIONS.concise}`, 'Keep all placeholders and bracketed prompts.', '', CHECK_FORMAT].join('\n');
   }
 
-  function build(m, toneKey) { return { system: system(toneKey), user: userMessage(m, false) }; }
-  function buildQuestions(m) { return { system: questionsSystem(), user: userMessage(m, true) }; }
+  // material: { purpose, points: [{label, text, sourceLabel}], answers: [{q, a}], docs?: [{name, text}] }
+  function userMessage(m) {
+    const P = [`Letter purpose: ${m.purpose || '[not specified]'}`, '', 'APPROVED POINTS (scrubbed):'];
+    for (const p of m.points || []) P.push(`- [${p.sourceLabel}] ${p.label}: ${p.text}`);
+    if (!(m.points || []).length) P.push('- (none yet)');
+    const ans = (m.answers || []).filter(x => x.a && x.a.trim());
+    if (ans.length) { P.push('', "WRITER'S ANSWERS (these are the writer's own observations):"); for (const x of ans) P.push(`Q: ${x.q}`, `A: ${x.a}`); }
+    for (const d of m.docs || []) P.push('', `FULL SCRUBBED DOCUMENT: ${d.name}`, d.text);
+    return P.join('\n');
+  }
+
+  function build(m, toneKey) { return { system: system(toneKey, m.length), user: userMessage(m) }; }
+  function buildQuestions(m) { return { system: questionsSystem(), user: userMessage(m) }; }
+  function buildRevision(m, draft, action) { return { system: reviseSystem(action), user: userMessage(m) + '\n\nCURRENT DRAFT (scrubbed):\n' + draft }; }
 
   function split(text) {
     const t = String(text || '').trim(), i = t.search(/\n-{3,}\s*\n/);
-    return i < 0 ? { letter: t, notes: '' } : { letter: t.slice(0, i).trim(), notes: t.slice(i).replace(/^\s*-{3,}\s*/, '').replace(/^Notes for the writer:\s*/i, '').trim() };
+    return i < 0 ? { letter: t, notes: '' } : { letter: t.slice(0, i).trim(), notes: t.slice(i).replace(/^\s*-{3,}\s*/, '').replace(/^(?:Notes for the writer|Check these claims):\s*/i, '').trim() };
   }
 
   // server-side fallback on a safety decline (supported on the newest Claude models)
@@ -122,7 +139,7 @@
 
   async function draft(provider, opts) { return provider === 'openai' ? callOpenAI(opts) : callAnthropic(opts); }
 
-  const API = { PROVIDERS, PRIVACY_RULES, system, questionsSystem, parseQuestions, userMessage, build, buildQuestions, split, draft };
+  const API = { PROVIDERS, PRIVACY_RULES, REVISIONS, system, questionsSystem, reviseSystem, parseQuestions, userMessage, build, buildQuestions, buildRevision, split, draft };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.LS_AI = API;
 })(typeof self !== 'undefined' ? self : this);

@@ -1,26 +1,31 @@
 # LetterSteward
 
-A reference writing concierge for Dr. Lin. Drop in a learner's personal statement, CV or anything else, scrub it of identifiers and PHI, get a rule-based summary with writing prompts, and, if you want, generate AI drafts in three tones to compare side by side.
+A reference writing concierge for Dr. Lin. Add a learner's materials and your own notes, and LetterSteward prepares a private, de-identified writing brief. AI help is optional and shows exactly what it will send first.
 
 Static site with no server, no build step and no account. Everything runs in the browser tab.
 
 ## How it works
-1. **Upload.** Drop PDF, Word or text files, or paste text. The learner's name is optional and improves scrubbing.
-2. **Scrubbed.** Everything potentially sensitive is removed by default. The learner always becomes `[name]`. Names, contacts, IDs, addresses, cities, states, countries, schools, hospitals, dates, titles, publications, gender, demographics, age, visa status, patient details and personal health disclosures are all removed. Click any highlight to keep or remove it.
-3. **Summary & writing points.** Rule-based writing points from the learner's materials, general reference-letter prompts, and an at-a-glance count of CV sections.
-4. **✨ AI assist (optional).** The AI first asks questions that draw out unique anecdotes and distinctive strengths, which you can answer. Then it writes drafts in Balanced, Enthusiastic or Neutral tone, side by side. Real names can be filled back in on this device only.
+1. **Start a letter.** Add documents (PDF, Word, text) or paste text, jot your own observations, and optionally name the letter's purpose. Notes alone are enough. Scanned PDFs without a text layer are flagged so you can paste the text instead.
+2. **Writing brief.** Up to 5 points worth using, each labelled by source (*Your observation*, *Learner's account*, *Third-party feedback*), with Use in letter, Edit and Dismiss. "Make it personal" asks 2–3 rule-based questions; answers become your observations.
+3. **Panels open from the brief**, each with Back to brief:
+   - **Review privacy:** an *assisted privacy review*, not a guarantee. "Removed automatically" and "Please check" groups, one document at a time, Keep/Remove on any highlight, "Remove another word or phrase", and download of the scrubbed text. Strength and category controls sit under Advanced settings.
+   - **Manage documents**
+   - **Start writing:** a local editor with a suggested structure and your selected points. It never writes the letter for you.
+   - **Ask AI to help (optional):** "Ask me better questions" (2–4 questions, one at a time, "I don't remember" is fine) or "Draft from my approved points" (one editable draft, a "Check these claims" list, and Make warmer / Make more concise / Strengthen the opening). Three-tone comparison, model, length and provider are under More options.
 
 ## Privacy design
 - Files are read and scrubbed in the browser and kept only in memory. Reloading the tab erases them.
-- Only scrubbed text leaves the browser (your answers to the AI's questions are scrubbed too, with the same numbering as the documents), and only to the provider you choose. File names are never sent, because they often contain the learner's name.
-- Before sending, the outgoing text is checked again for the learner's name, emails, phone numbers, SSNs and record numbers. If any are found, nothing is sent.
-- The model is told to keep placeholders, not to infer identities, not to repeat sensitive details, and not to retain or reuse the content. Actual retention depends on the provider's API policy. OpenAI requests use `store: false`.
+- By default every learner detail is removed: the learner becomes `[name]`, and names, contacts, IDs, addresses, places, countries, nationalities, schools, hospitals, dates, titles, publications, gender, demographics, age, visa status, patient details and personal health disclosures become placeholders. The learner's name is found automatically if you leave it blank.
+- Before anything is sent, a checkpoint shows exactly what will go: by default only your approved points and answers. Items can be edited or unticked. Full scrubbed documents are a separate explicit choice. File names are never sent. Unresolved high-risk findings block sending.
+- The outgoing text is checked once more for the learner's name, emails, phone numbers, SSNs and record numbers. If any are found, nothing is sent.
+- The prompt forbids invented anecdotes, rankings, quotes, numbers and research contributions, and never turns the learner's own claims into "I observed". What a provider retains is set by its policy, which the app links to. OpenAI requests use `store: false`.
 - `_headers` sets a Content-Security-Policy that allows network connections only to `api.anthropic.com` and `api.openai.com`.
-- The API key is kept in memory unless you tick "Remember", which stores it in this browser's localStorage.
+- The API key is kept in memory for the session. "Remember my key" is under More options.
 
 ## Scrubbing engine
 `engine/detect.js` and `engine/lists.js` are ported from **linsapporganizer** (Residency Application Organizer). LetterSteward adds, in `engine/scrub.js`:
 - **Patient details:** MRN, account, health plan and device numbers, room and bed numbers near clinical context, patient initials ("Mrs. K."), IP addresses
+- **Unusual places and identity details:** squares, provinces and districts, nationalities and languages, "Saint …" institutions, and words with accents flagged for review
 - **Personal health disclosures:** the learner's or a family member's diagnoses ("my father was diagnosed with stage III colon cancer", "I was diagnosed with dyslexia"), but not clinical discussion such as "patients with diabetes"
 - Scrub levels, numbered placeholders shared across documents ([PERSON 2] is the same person everywhere), a local re-identification key, and an independent leak check
 
@@ -31,7 +36,7 @@ Static site with no server, no build step and no account. Everything runs in the
 node tests/unit.js          # engine tests (no dependencies)
 python3 -m http.server      # then open http://localhost:8000
 ```
-`samples/` holds a fictional learner for trying the app.
+`samples/` holds fictional materials for trying the app: a CV and personal statement, an evaluation with patient details, and a statement with unusual places.
 
 ## Deploy
 Netlify: build command blank, publish directory `/` (see `netlify.toml`).

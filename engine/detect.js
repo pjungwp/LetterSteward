@@ -35,6 +35,7 @@
     // LetterSteward additions
     patient:     { tier: 1, label: 'Patient details (age + condition, room/bed, record numbers)', ph: 'PATIENT DETAIL', prio: 86 },
     health:      { tier: 1, label: "Personal health disclosures (learner's or family's)", ph: 'HEALTH DETAIL', prio: 58 },
+    unusual:     { tier: 1, label: 'Unusual names or places (please check)', ph: 'NAME OR PLACE', prio: 44 },
   };
 
   // ---------- helpers ----------
