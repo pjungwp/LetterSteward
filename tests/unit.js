@@ -2,9 +2,9 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
-const S = require(path.join(root, 'engine/scrub.js'));
-const SUM = require(path.join(root, 'engine/summarize.js'));
-const AI = require(path.join(root, 'engine/ai.js'));
+const S = require(path.join(root, 'public/engine/scrub.js'));
+const SUM = require(path.join(root, 'public/engine/summarize.js'));
+const AI = require(path.join(root, 'public/engine/ai.js'));
 let pass = 0, fail = 0;
 const t = (name, ok, info) => { ok ? pass++ : fail++; console.log(`${ok ? '✓' : '✗'} ${name}${!ok && info !== undefined ? '\n    ' + JSON.stringify(info).slice(0, 400) : ''}`); };
 
