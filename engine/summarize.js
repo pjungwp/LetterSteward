@@ -109,59 +109,44 @@
   }
   function dedupe(arr) { const out = [], seen = new Set(); for (const x of arr) { const k = x.s.slice(0, 60).toLowerCase(); if (seen.has(k)) continue; seen.add(k); out.push(x); } return out; }
 
-  // ---------- writing types ----------
-  const TYPES = {
-    reference: { label: 'Reference / recommendation letter', outline: ['Opening: who you are, the position or program, and a one-line endorsement', 'How you know [LEARNER]: role, setting, how long, how closely', 'Strength 1 with a specific example you observed', 'Strength 2 with a specific example', 'Character and professionalism (teamwork, reliability, growth)', 'Comparison with peers you have worked with (only if you can support it)', 'Closing: clear level of recommendation and offer to be contacted'] },
-    residency: { label: 'Residency / fellowship letter (medical)', outline: ['Opening: your role and the specialty, plus a one-line endorsement', 'Context: rotation or setting, duration, level of supervision', 'Clinical skills: data gathering, reasoning, plans, procedures', 'Knowledge and growth: how they used feedback', 'Interpersonal: patients, families, nurses and team', 'Professionalism, work ethic and fit for the specialty', 'Comparative ranking (only if you can support it) and a closing endorsement'] },
-    evaluation: { label: 'Narrative evaluation / assessment', outline: ['Context: rotation or course, dates [DATE], setting', 'Observed strengths (behavior-based, specific)', 'Areas for continued growth (actionable, specific)', 'Professionalism and teamwork', 'Overall summary matched to the competency framework you use'] },
-    award: { label: 'Award / honor nomination', outline: ['The award and why [LEARNER] fits its criteria', 'Signature accomplishment with measurable impact', 'Supporting accomplishments mapped to each criterion', 'Character and how others describe them', 'Closing: a strong, specific endorsement'] },
-    scholarship: { label: 'Scholarship / graduate school / program admission', outline: ['Opening: the program and your endorsement', 'How you know [LEARNER]', 'Academic ability and intellectual curiosity, with evidence', 'Drive, resilience and initiative', 'Fit with the program goals', 'Closing endorsement'] },
-    job: { label: 'Employment reference', outline: ['Your role and working relationship', 'Responsibilities they held', 'Performance and reliability, with examples', 'Skills relevant to the new role', 'Teamwork and conduct', 'Would you hire or work with them again?'] },
-    custom: { label: 'Other / custom', outline: ['Purpose and audience', 'Context of your relationship', 'Key points with specific evidence', 'Closing'] },
-  };
-
   const TONES = {
-    balanced: { label: 'Standard, balanced positive', short: 'Balanced', guide: 'Warm, professional and specific. A clear, credible endorsement in which every claim is supported by an example.', phrases: ['I am pleased to recommend…', 'consistently demonstrated…', 'a reliable and valued member of the team', 'I recommend [LEARNER] for…', 'performed at the level I expect of a strong [TRAINING LEVEL]'] },
-    enthusiastic: { label: 'Enthusiastically positive', short: 'Enthusiastic', guide: 'The highest level of endorsement. Vivid and specific, with comparative statements where you can back them up.', phrases: ['without reservation', 'my highest recommendation', 'among the very best I have worked with in [N] years', 'I would be delighted to have [LEARNER] join our own program', 'exceptional, and I do not use that word lightly'] },
-    neutral: { label: 'Cautiously neutral', short: 'Neutral', guide: 'Factual, measured and verifiable. Describes the role and observed performance without superlatives, and stays fair.', phrases: ['I am able to comment on…', 'during the [N] weeks I worked with [LEARNER]', '[LEARNER] completed the expected responsibilities of…', 'met the expectations of the rotation', 'I can confirm that…'] },
+    balanced: { label: 'Balanced', guide: 'Standard, balanced positive: warm, professional and specific. A clear, credible endorsement in which every claim is backed by an example.' },
+    enthusiastic: { label: 'Enthusiastic', guide: 'Enthusiastically positive: the highest level of endorsement, vivid and specific, with comparisons only where they can be supported.' },
+    neutral: { label: 'Neutral', guide: 'Cautiously neutral: factual, measured and verifiable. Describes the role and observed performance without superlatives, and stays fair.' },
   };
 
-  // ---------- prompts for hand-writing ----------
-  function prompts(sum, typeKey, extra = {}) {
-    const T = TYPES[typeKey] || TYPES.reference, out = [];
-    const top = sum.themes.slice(0, 4);
-    const ev = k => (sum.themes.find(t => t.key === k) || { evidence: [] }).evidence.map(e => e.s);
-    out.push({ q: 'How do you know [LEARNER]?', hints: ['Your role, the setting, how long, and how closely you supervised them.', extra.relationship ? `Your notes: ${extra.relationship}` : 'Add a sentence on how many learners you have worked with at this level, which gives your comparison context.'] });
-    for (const t of top) out.push({ q: `Show "${t.label.toLowerCase()}" with one specific moment you saw yourself.`, hints: ev(t.key).slice(0, 2).map(s => `From their materials: “${s}”`) });
-    if (sum.quantified.length) out.push({ q: 'Which measurable accomplishment best supports your endorsement?', hints: sum.quantified.slice(0, 3).map(x => `“${x.s}”`) });
-    if (sum.leaderRoles.length) out.push({ q: 'Is one leadership role worth naming, and what changed because of their leadership?', hints: sum.leaderRoles.slice(0, 3) });
-    out.push({ q: 'What would you say about their growth or response to feedback?', hints: ev('resilience').slice(0, 1).map(s => `“${s}”`) });
-    if (sum.quotable.length) out.push({ q: 'What drives them, in their own words? Connect it to what you observed.', hints: sum.quotable.slice(0, 2).map(x => `“${x.s}”`) });
-    out.push({ q: 'Closing: state your level of recommendation clearly.', hints: Object.values(TONES).map(t => `${t.short}: ${t.phrases[0]} / ${t.phrases[1]}`) });
-    return { type: T.label, outline: T.outline, prompts: out.filter(p => p.q) };
+  // general reference-letter prompts, true for any learner
+  const TIPS = [
+    'How do you know them? Role, setting, how long, how closely.',
+    'One story only you can tell: a specific moment you saw yourself.',
+    'What sets them apart from peers at the same level? Be concrete.',
+    'Show growth: feedback you gave and what they did with it.',
+    'How do patients, peers or the team respond to them?',
+    'Close with a clear level of endorsement for the specific role.',
+  ];
+
+  // writing points drawn from this learner's materials (short)
+  function points(sum) {
+    const out = [], used = q => out.some(o => o.quote === q), sensitive = q => /\[(?:HEALTH|PATIENT) DETAIL\]/.test(q);
+    // one quote per theme, never the same quote twice, never a removed health or patient passage
+    for (const t of sum.themes) { if (out.length >= 3) break; const e = t.evidence.find(x => !used(x.s) && !sensitive(x.s)); if (e) out.push({ label: t.label, quote: e.s }); }
+    for (const q of sum.quantified.filter(x => !used(x.s) && !sensitive(x.s)).slice(0, 2)) out.push({ label: 'Accomplishment', quote: q.s });
+    { const r = sum.leaderRoles.find(x => !used(x)); if (r) out.push({ label: 'Leadership role', quote: r }); }
+    const own = sum.quotable.find(q => !used(q.s) && !sensitive(q.s));
+    if (own) out.push({ label: 'In their words', quote: own.s });
+    return out.slice(0, 6);
   }
 
-  // ---------- plain-text packet ----------
-  function packet(sum, pr, opt = {}) {
-    const L = [];
-    L.push(`LetterSteward summary: ${pr.type}`, '(Scrubbed. Bracketed placeholders stand for removed details.)', '');
-    if (opt.purpose) L.push(`Purpose / recipient: ${opt.purpose}`);
-    if (opt.relationship) L.push(`Relationship: ${opt.relationship}`);
-    if (opt.purpose || opt.relationship) L.push('');
-    L.push('SUGGESTED OUTLINE'); pr.outline.forEach((o, i) => L.push(`${i + 1}. ${o}`)); L.push('');
-    L.push('THEMES IN THEIR MATERIALS');
-    for (const t of sum.themes.slice(0, 6)) { L.push(`- ${t.label}`); for (const e of t.evidence.slice(0, 2)) L.push(`    “${e.s}”`); }
-    L.push('');
-    if (sum.quantified.length) { L.push('MEASURABLE ACCOMPLISHMENTS'); for (const q of sum.quantified) L.push(`- ${q.s}`); L.push(''); }
-    if (sum.leaderRoles.length) { L.push('LEADERSHIP ROLES'); for (const r of sum.leaderRoles) L.push(`- ${r}`); L.push(''); }
-    for (const s of sum.sections) { L.push(`${s.label.toUpperCase()} (${s.items.length})`); for (const it of s.items.slice(0, 12)) L.push(`- ${it}`); if (s.items.length > 12) L.push(`- … ${s.items.length - 12} more`); L.push(''); }
-    if (sum.quotable.length) { L.push('IN THEIR OWN WORDS'); for (const q of sum.quotable) L.push(`- “${q.s}”`); L.push(''); }
-    L.push('WRITING PROMPTS'); pr.prompts.forEach((p, i) => { L.push(`${i + 1}. ${p.q}`); for (const h of p.hints) L.push(`    • ${h}`); }); L.push('');
-    L.push('TONE PHRASE BANK'); for (const t of Object.values(TONES)) L.push(`- ${t.label}: ${t.phrases.join(' · ')}`);
+  // ---------- plain-text summary ----------
+  function packet(sum) {
+    const L = ['LetterSteward summary (scrubbed: bracketed placeholders replace removed details)', ''];
+    L.push('WRITING POINTS'); for (const p of points(sum)) L.push(`- ${p.label}: ${p.quote}`); L.push('');
+    if (sum.sections.length) { L.push('AT A GLANCE'); for (const s of sum.sections) L.push(`- ${s.label}: ${s.items.slice(0, 3).join(' | ')}${s.items.length > 3 ? ` (+${s.items.length - 3})` : ''}`); L.push(''); }
+    L.push('LETTER PROMPTS'); for (const t of TIPS) L.push(`- ${t}`);
     return L.join('\n');
   }
 
-  const API = { THEMES, TYPES, TONES, parseSections, sentences, summarize, prompts, packet };
+  const API = { THEMES, TONES, TIPS, parseSections, sentences, summarize, points, packet };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.LS_SUM = API;
 })(typeof self !== 'undefined' ? self : this);

@@ -4,148 +4,91 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LetterSteward</title>
-  <meta name="description" content="Reference writing concierge: scrub learner documents of identifiers and PHI, summarize them into writing prompts, and optionally draft letters with AI.">
+  <meta name="description" content="Scrub learner documents of sensitive details, summarize them into writing points, and draft reference letters with optional AI assist.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <img src="icon.svg" alt="" width="28" height="28">
-      <div><strong>LetterSteward</strong><span class="sub">Reference writing concierge</span></div>
-    </div>
-    <nav class="steps" id="steps" aria-label="Steps">
-      <button data-view="inputs" class="on"><b>1</b> Learner &amp; documents</button>
-      <button data-view="review"><b>2</b> Scrub &amp; review</button>
-      <button data-view="summary"><b>3</b> Summary &amp; prompts</button>
-      <button data-view="drafts"><b>4</b> AI drafts <small>(optional)</small></button>
-    </nav>
+    <div class="brand"><img src="icon.svg" alt="" width="26" height="26"><strong>LetterSteward</strong></div>
     <div class="top-actions">
-      <button class="ghost" id="btnAbout" title="How your data is handled">Privacy</button>
-      <button class="ghost danger" id="btnClear" title="Erase everything from this page">Clear all</button>
+      <button class="ghost" id="btnAbout">Privacy</button>
+      <button class="ghost" id="btnClear">Clear</button>
     </div>
   </header>
 
-  <div class="banner" id="localBanner">Everything stays in this browser tab. Nothing is uploaded or saved unless you send a draft request to an AI provider in step 4. Closing or reloading the tab erases your work.</div>
-
-  <main id="main">
-    <!-- STEP 1 -->
-    <section class="view" id="view-inputs">
-      <div class="grid2">
-        <div class="card">
-          <h2>Learner</h2>
-          <p class="muted">These names are always removed, along with initials, possessives and spelled-out variants.</p>
-          <div class="row3">
-            <label>First name<input id="lnFirst" autocomplete="off"></label>
-            <label>Middle<input id="lnMiddle" autocomplete="off"></label>
-            <label>Last name<input id="lnLast" autocomplete="off"></label>
-          </div>
-          <label>Preferred name and nicknames <small>(comma-separated)</small><input id="lnAliases" autocomplete="off" placeholder="e.g. Mia, MO"></label>
-          <label>Other words to always remove <small>(comma-separated: relatives, hometown, employer…)</small><input id="alwaysRemove" autocomplete="off"></label>
-          <label>Words to never remove <small>(comma-separated)</small><input id="keepList" autocomplete="off" placeholder="e.g. Emergency Medicine, Spanish"></label>
-        </div>
-        <div class="card">
-          <h2>What are you writing?</h2>
-          <label>Type of writing<select id="wType"></select></label>
-          <label>Purpose / recipient <small>(no names needed)</small><input id="wPurpose" placeholder="e.g. OB/GYN residency programs, 2027 match"></label>
-          <label>How you know the learner<input id="wRel" placeholder="e.g. Supervised on a 4-week inpatient rotation as attending"></label>
-          <label>Your own observations <small>(the most valuable part; also scrubbed)</small><textarea id="wNotes" rows="6" placeholder="Specific moments you saw, feedback you gave, how they compare with peers…"></textarea></label>
-        </div>
+  <main>
+    <!-- 1. Upload -->
+    <section class="card">
+      <h2><span class="n">1</span> Upload</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="fileIn" multiple accept=".pdf,.docx,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+        <b>Drop files or click to choose</b><span>PDF, Word, text: personal statement, CV, evaluations…</span>
+      </label>
+      <div class="row">
+        <button class="link" id="btnPaste">or paste text</button>
+        <input id="lnName" placeholder="Learner's name (optional, helps scrubbing)" autocomplete="off">
       </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h2>Documents</h2>
-          <div class="btns">
-            <button id="btnPaste">Paste text</button>
-            <label class="btn primary">Add files<input type="file" id="fileIn" multiple accept=".pdf,.docx,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
-          </div>
-        </div>
-        <div class="drop" id="drop">Drop a personal statement, CV, prior evaluations or any other text here (PDF, Word .docx, .txt)</div>
-        <div id="docList" class="doclist"></div>
-      </div>
-      <div class="next"><button class="primary big" data-go="review">Scrub documents →</button></div>
+      <div id="files" class="files"></div>
     </section>
 
-    <!-- STEP 2 -->
-    <section class="view hidden" id="view-review">
-      <div class="review">
-        <aside class="card side">
-          <h2>Scrub level</h2>
-          <div id="levels" class="levels"></div>
-          <details id="catBox"><summary>Fine-tune categories</summary><div id="cats" class="cats"></div></details>
-          <h3>Remove more</h3>
-          <p class="muted small">Select text in a document and press the button, or type a word. It is removed from every document.</p>
-          <div class="inline"><input id="addTerm" placeholder="word or phrase"><button id="btnAddTerm">Remove</button></div>
-          <button id="btnRedactSel" class="wide">Remove selected text</button>
-          <h3>Leak check</h3>
-          <div id="checks"></div>
-          <h3>Legend</h3>
-          <p class="small"><mark class="red sample">[PLACEHOLDER]</mark> removed (click to keep)<br><mark class="kept sample">text</mark> found but kept (click to remove)</p>
-        </aside>
-        <div class="card doc-pane">
-          <div class="tabs" id="docTabs"></div>
-          <div class="doc-view" id="docView" tabindex="0"></div>
-          <div class="btns end">
-            <button id="btnDlScrubbed">Download scrubbed documents (.txt)</button>
-            <button class="primary" data-go="summary">Summary &amp; prompts →</button>
-          </div>
-        </div>
+    <!-- 2. Scrubbed -->
+    <section class="card hidden" id="secScrub">
+      <div class="head">
+        <h2><span class="n">2</span> Scrubbed</h2>
+        <span id="scrubStatus" class="status"></span>
+      </div>
+      <div class="tabs" id="docTabs"></div>
+      <div class="doc-view" id="docView"></div>
+      <div class="row small-row">
+        <span class="muted">Click a highlight to keep or remove it.</span>
+        <span class="inline"><input id="addTerm" placeholder="Also remove…"><button id="btnAddTerm">Remove</button></span>
+        <button id="btnDlScrubbed">Download</button>
       </div>
     </section>
 
-    <!-- STEP 3 -->
-    <section class="view hidden" id="view-summary">
-      <div class="card-head card">
-        <div><h2 id="sumTitle">Summary</h2><p class="muted small">Built by rules from the scrubbed text only. No AI is used in this step.</p></div>
-        <div class="btns">
-          <select id="wType2" aria-label="Type of writing"></select>
-          <button id="btnCopyPacket">Copy</button>
-          <button id="btnDlPacket">Download summary (.txt)</button>
-          <button id="btnDlAll">Download summary + scrubbed docs</button>
+    <!-- 3. Summary -->
+    <section class="card hidden" id="secSum">
+      <div class="head">
+        <h2><span class="n">3</span> Summary &amp; writing points</h2>
+        <span class="btns"><button id="btnCopy">Copy</button><button id="btnDl">Download</button></span>
+      </div>
+      <div class="cols">
+        <div><h3>Writing points</h3><div id="points"></div></div>
+        <div>
+          <h3>Letter prompts</h3><ol id="tips" class="tips"></ol>
+          <h3>At a glance</h3><ul id="glance" class="glance"></ul>
         </div>
       </div>
-      <div class="grid2" id="sumBody"></div>
-      <div class="next"><button class="primary big" data-go="drafts">Optional: draft with AI →</button></div>
+      <div class="ai-cta"><button class="primary big" id="btnAI">✨ AI assist</button></div>
     </section>
 
-    <!-- STEP 4 -->
-    <section class="view hidden" id="view-drafts">
-      <div class="warn-card">
-        <h2>Before you use AI</h2>
-        <ul>
-          <li><b>Double-check the scrubbed text for PHI and privacy issues.</b> The scrubber is rule-based and can miss things, such as an unusual name, a rare diagnosis or a distinctive story.</li>
-          <li><b>FERPA:</b> share education records (grades, evaluations, transcripts) only when the learner has consented and your institution allows it.</li>
-          <li><b>HIPAA:</b> never include patient information. Commercial AI APIs are not covered by a business associate agreement unless your institution has one.</li>
-          <li>The request tells the model not to retain or reuse anything. Whether data is actually kept is set by the provider's API policy, not by the prompt: <a id="policyLink" target="_blank" rel="noopener noreferrer">read the policy</a>.</li>
-        </ul>
+    <!-- 4. AI assist -->
+    <section class="card hidden" id="secAI">
+      <div class="head"><h2>✨ AI assist</h2><button class="ghost" id="btnAIClose" aria-label="Close AI assist">✕</button></div>
+      <p class="warn">Only the scrubbed text above is sent. Check it for anything identifying first (PHI, FERPA, HIPAA).</p>
+      <div class="row">
+        <select id="aiProvider" aria-label="AI provider"></select>
+        <input id="aiKey" type="password" autocomplete="off" spellcheck="false" aria-label="API key">
+        <label class="check"><input type="checkbox" id="aiRemember"> remember key</label>
+        <details class="mini"><summary>model</summary><input id="aiModel" autocomplete="off" aria-label="Model"></details>
       </div>
-      <div class="grid2">
-        <div class="card">
-          <h2>Provider</h2>
-          <div class="row2">
-            <label>Provider<select id="aiProvider"></select></label>
-            <label>Model<input id="aiModel" autocomplete="off"></label>
-          </div>
-          <label>API key <small>(sent only to the provider)</small><input id="aiKey" type="password" autocomplete="off" spellcheck="false"></label>
-          <label class="check"><input type="checkbox" id="aiRemember"> Remember the key in this browser <small>(otherwise it's forgotten when the tab closes)</small></label>
-        </div>
-        <div class="card">
-          <h2>Drafts</h2>
-          <div class="tones" id="tones"></div>
-          <div class="row2">
-            <label>Length (words)<input id="aiLen" type="number" min="150" max="1200" step="50" value="450"></label>
-            <label>Send<select id="aiScope"><option value="summary">Summary + your notes only (least data)</option><option value="docs" selected>Summary, notes + scrubbed documents</option></select></label>
-          </div>
-          <details><summary>Preview exactly what will be sent</summary><pre id="aiPreview" class="preview"></pre></details>
-          <div class="btns end"><button class="primary big" id="btnGenerate">Generate drafts…</button></div>
-        </div>
+      <input id="aiFor" class="full" placeholder="Letter is for… (optional, e.g. OB/GYN residency)">
+
+      <div class="ai-step">
+        <div class="head"><h3>Questions to strengthen the letter</h3><button id="btnAsk">Ask me questions</button></div>
+        <div id="qa"></div>
       </div>
-      <div class="card" id="draftCard" hidden>
-        <div class="card-head">
-          <h2>Drafts for comparison</h2>
-          <label class="check"><input type="checkbox" id="restoreNames"> Fill in real names on this device <small>(never sent)</small></label>
+
+      <div class="ai-step">
+        <div class="head">
+          <h3>Drafts</h3>
+          <span class="row">
+            <span class="chips" id="tones"></span>
+            <button class="primary" id="btnDraft">Write drafts</button>
+          </span>
         </div>
+        <label class="check right hidden" id="restoreWrap"><input type="checkbox" id="restoreNames"> show real names (this device only)</label>
         <div class="draft-grid" id="drafts"></div>
       </div>
     </section>
@@ -154,38 +97,30 @@
   <dialog id="dlgPaste">
     <form method="dialog" class="dlg">
       <h2>Paste text</h2>
-      <div class="row2">
-        <label>Name<input id="pasteName" placeholder="e.g. Personal statement"></label>
-        <label>Kind<select id="pasteKind"></select></label>
-      </div>
       <textarea id="pasteText" rows="14" placeholder="Paste here"></textarea>
-      <div class="btns end"><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary" id="pasteOk">Add</button></div>
+      <div class="btns end"><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary">Add</button></div>
     </form>
   </dialog>
 
   <dialog id="dlgGate">
     <form method="dialog" class="dlg">
-      <h2>Confirm before sending to <span id="gateProv"></span></h2>
+      <h2>Send scrubbed text to <span id="gateProv"></span>?</h2>
       <div id="gateIssues"></div>
-      <p>Only the scrubbed text is sent, as shown under “Preview exactly what will be sent”. Confirm each item:</p>
-      <label class="check"><input type="checkbox" class="gate"> I read the scrubbed text and found no names, contact details, ID numbers or other identifiers of the learner or anyone else.</label>
-      <label class="check"><input type="checkbox" class="gate"> It contains no patient information or other protected health information (HIPAA), and no health details about the learner.</label>
-      <label class="check"><input type="checkbox" class="gate"> Sharing these education-record details is consistent with the learner's consent and my institution's policies (FERPA).</label>
-      <label class="check"><input type="checkbox" class="gate"> I understand the provider's own data policy decides what is retained, and I will review and verify every draft before using it.</label>
-      <div class="btns end"><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary" id="gateOk" disabled>Send scrubbed text</button></div>
+      <label class="check"><input type="checkbox" id="gateChk"> I checked the scrubbed text: no identifiers, no patient or health information, and sharing it fits FERPA, HIPAA and the learner's consent.</label>
+      <p class="muted small">The model is told not to keep or reuse anything, but the provider's own policy decides retention.</p>
+      <div class="btns end"><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary" id="gateOk" disabled>Send</button></div>
     </form>
   </dialog>
 
   <dialog id="dlgAbout">
     <form method="dialog" class="dlg prose">
-      <h2>How LetterSteward handles data</h2>
+      <h2>Privacy</h2>
       <ul>
-        <li><b>No server.</b> LetterSteward is a static page. Files are read and scrubbed inside your browser and kept only in this tab's memory. Reloading or closing the tab erases them.</li>
-        <li><b>Scrubbing</b> uses the rule-based de-identification engine from the Residency Application Organizer, extended for letters with patient details (record, room and bed numbers, patient initials, IP addresses) and personal health disclosures. A separate leak check scans the finished text.</li>
-        <li><b>Summary and prompts</b> are built by rules (section parsing, theme keywords, sentence scoring). No AI is involved.</li>
-        <li><b>AI drafts are optional.</b> When you send a request, only the scrubbed text shown in the preview goes directly from your browser to the provider you choose, using your own API key. The instructions tell the model to keep placeholders, not to infer identities, and not to retain or reuse the content. Real retention is governed by the provider's API terms (OpenAI requests are sent with <code>store: false</code>).</li>
-        <li><b>Real names</b> can be filled back into drafts with a key that never leaves this device.</li>
-        <li><b>The page's security policy</b> blocks all network connections except to Anthropic and OpenAI.</li>
+        <li>No server and no account. Files are read and scrubbed in this browser tab and kept only in memory. Closing or reloading the tab erases them.</li>
+        <li>Scrubbing is rule-based. It removes names, contact details, IDs, addresses, cities, states, countries, schools, hospitals, dates, titles, publications, gender, demographics, age, visa status, patient details and personal health disclosures. An independent check scans the result.</li>
+        <li>The summary and writing points are built by rules. No AI is used for them.</li>
+        <li>AI assist is optional. It sends only the scrubbed text, straight from your browser to Anthropic or OpenAI, using your own API key. File names are never sent. The text is re-checked for names and contact details before it is sent.</li>
+        <li>Real names can be filled back into drafts on this device only.</li>
         <li>Rules can miss things. You are the final check.</li>
       </ul>
       <div class="btns end"><button value="ok" class="primary">Close</button></div>

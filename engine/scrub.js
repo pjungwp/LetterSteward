@@ -11,11 +11,12 @@
   const LEVELS = {
     essential: { label: 'Identifiers only', desc: 'Names, contact details, ID numbers, addresses, links, patient details and personal health disclosures.', cats: [] },
     standard: { label: 'Standard (recommended)', desc: 'Identifiers + schools, hospitals, places, dates, writer titles and publication titles.', cats: ['school', 'institution', 'writerTitle', 'geo', 'dates', 'pubs'] },
+    strict: { label: 'Everything sensitive (default)', desc: 'Identifiers + schools, hospitals, cities, states, countries, dates, titles, publications, gender, race / ethnicity / religion / language, identity organizations, age and visa status.', cats: ['school', 'institution', 'writerTitle', 'geo', 'dates', 'pubs', 'gender', 'demographic', 'identityOrg', 'age', 'visa'] },
     maximum: { label: 'Maximum', desc: 'Standard + gender (pronouns become they/them), race / ethnicity / religion / language, identity organizations, age, visa status and training level.', cats: ['school', 'institution', 'writerTitle', 'geo', 'dates', 'pubs', 'gender', 'demographic', 'identityOrg', 'age', 'visa', 'training'] },
   };
   const ALL_CATS = Object.keys(D.CATS);
   function catsFor(level) {
-    const on = new Set([...ALWAYS, ...((LEVELS[level] || LEVELS.standard).cats)]);
+    const on = new Set([...ALWAYS, ...((LEVELS[level] || LEVELS.strict).cats)]);
     return Object.fromEntries(ALL_CATS.map(k => [k, on.has(k)]));
   }
 
@@ -73,10 +74,13 @@
     const learner = learnerCtx(opt.learner);
     const base = { applicant: learner && (learner.first || learner.last || learner.aliases.length) ? learner : undefined, customRedact: opt.customRedact || [], keep: opt.keep || [], extra };
     const run = learned => docs.map(d => D.detect(d.text || '', { ...base, manual: d.manual || [], learned }));
-    const p1 = run(null), merged = { geo: [], person: [], school: [], institution: [] };
+    // opt.learned: names and places already learned from other documents (e.g. when scrubbing a short answer)
+    const prior = opt.learned || {}, merged = { geo: [...(prior.geo || [])], person: [...(prior.person || [])], school: [...(prior.school || [])], institution: [...(prior.institution || [])] };
+    const p1 = run(opt.learned || null);
     for (const sp of p1) { const l = D.learnTerms(sp); for (const k in merged) merged[k].push(...(l[k] || [])); }
     const p2 = run(merged);
     docs.forEach((d, i) => { d.spans = p2[i]; });
+    docs.learned = merged;
     return docs;
   }
 
@@ -99,7 +103,7 @@
     const poss = /['’]s$/.test(sp.text) && (sp.cat === 'applicant' || sp.cat === 'person') ? "'s" : '';
     if (NUMBERED[sp.cat]) { const m = maps[sp.cat], k = sp.key || sp.text.toLowerCase(); if (!m.has(k)) m.set(k, m.size + 1); return `[${NUMBERED[sp.cat]} ${m.get(k)}]` + poss; }
     switch (sp.cat) {
-      case 'applicant': return '[LEARNER]' + poss;
+      case 'applicant': return '[name]' + poss;
       case 'gender': return sp.repl || '[GENDER]';
       case 'age': return sp.age >= 90 ? '[AGE 90+]' : '[AGE]';
       case 'dates': return /^\d{4}$/.test(sp.text) ? '[YEAR]' : /^Class of/.test(sp.text) ? 'Class of [YEAR]' : '[DATE]';
@@ -117,7 +121,7 @@
         const ph = placeholder(sp, maps);
         segs.push({ t: 'red', v: ph, sp, orig: sp.text });
         out += doc.text.slice(i, sp.s) + ph;
-        if (key && /^\[(?:LEARNER|PERSON \d|SCHOOL \d|INSTITUTION \d)/.test(ph)) { const bare = ph.replace(/'s$/, ''); if (!key.has(bare)) key.set(bare, { orig: sp.text.replace(/['’]s$/, ''), cat: sp.cat }); }
+        if (key && /^\[(?:name|PERSON \d|SCHOOL \d|INSTITUTION \d)/.test(ph)) { const bare = ph.replace(/'s$/, ''); if (!key.has(bare)) key.set(bare, { orig: sp.text.replace(/['’]s$/, ''), cat: sp.cat }); }
       } else {
         segs.push({ t: 'kept', v: sp.text, sp });
         out += doc.text.slice(i, sp.e);
@@ -126,10 +130,10 @@
     }
     if (i < doc.text.length) segs.push({ t: 'text', v: doc.text.slice(i) });
     out += doc.text.slice(i);
-    return { text: out.replace(/(\[[A-Z][A-Z/ 0-9+]*\])(?:[ \t]+\1)+/g, '$1'), segs };
+    return { text: out.replace(/(\[[A-Za-z][A-Za-z/ 0-9+]*\])(?:[ \t]+\1)+/g, '$1'), segs };
   }
   function scrubAll(docs, opt = {}) {
-    const cats = opt.cats || catsFor(opt.level || 'standard');
+    const cats = opt.cats || catsFor(opt.level || 'strict');
     const maps = buildMaps(docs, cats), key = new Map();
     const out = docs.map(d => ({ id: d.id, ...render(d, cats, maps, key) }));
     return { cats, maps, key, docs: out };
@@ -169,7 +173,7 @@
 
   // ---------- re-identification: put the real details back into a draft, on this device only ----------
   function restore(text, key) {
-    return String(text).replace(/\[(?:LEARNER|PERSON \d+|SCHOOL \d+|INSTITUTION \d+)\]/g, (m) => { const k = key && key.get(m); return k ? k.orig : m; });
+    return String(text).replace(/\[(?:name|PERSON \d+|SCHOOL \d+|INSTITUTION \d+)\]/g, (m) => { const k = key && key.get(m); return k ? k.orig : m; });
   }
 
   const API = { LEVELS, ALWAYS, catsFor, healthSpans, patientSpans, detectAll, isOn, spKey, scrubAll, render, placeholder, validate, restore, CATS: D.CATS };

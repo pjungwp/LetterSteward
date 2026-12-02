@@ -5,14 +5,14 @@ A reference writing concierge for Dr. Lin. Drop in a learner's personal statemen
 Static site with no server, no build step and no account. Everything runs in the browser tab.
 
 ## How it works
-1. **Learner & documents.** Paste text or drop PDF, Word (.docx) or .txt files. Enter the learner's name and nicknames so they are always removed. Pick the type of writing (reference letter, residency letter, narrative evaluation, award nomination, scholarship or admission, employment reference, custom) and add your own observations.
-2. **Scrub & review.** Choose a level (*Identifiers only*, *Standard*, *Maximum*) or fine-tune categories. Click any highlight to keep or remove it, or select text to remove it everywhere. An independent leak check scans the finished text.
-3. **Summary & prompts.** Themes with evidence, measurable accomplishments, leadership roles, CV sections, quotable lines, an outline for the chosen writing type, writing prompts and a tone phrase bank. Download it to write by hand. No AI is used in this step.
-4. **AI drafts (optional).** Claude or ChatGPT, using your own API key. A warning and a four-item confirmation (PHI, HIPAA, FERPA, provider retention) come before anything is sent. Drafts come back as *Standard balanced positive*, *Enthusiastically positive* and *Cautiously neutral*, side by side. Real names can be filled back in on your device only.
+1. **Upload.** Drop PDF, Word or text files, or paste text. The learner's name is optional and improves scrubbing.
+2. **Scrubbed.** Everything potentially sensitive is removed by default. The learner always becomes `[name]`. Names, contacts, IDs, addresses, cities, states, countries, schools, hospitals, dates, titles, publications, gender, demographics, age, visa status, patient details and personal health disclosures are all removed. Click any highlight to keep or remove it.
+3. **Summary & writing points.** Rule-based writing points from the learner's materials, general reference-letter prompts, and an at-a-glance count of CV sections.
+4. **✨ AI assist (optional).** The AI first asks questions that draw out unique anecdotes and distinctive strengths, which you can answer. Then it writes drafts in Balanced, Enthusiastic or Neutral tone, side by side. Real names can be filled back in on this device only.
 
 ## Privacy design
 - Files are read and scrubbed in the browser and kept only in memory. Reloading the tab erases them.
-- Only the scrubbed text shown in "Preview exactly what will be sent" leaves the browser, and only to the provider you choose. File names are never sent, because they often contain the learner's name.
+- Only scrubbed text leaves the browser (your answers to the AI's questions are scrubbed too, with the same numbering as the documents), and only to the provider you choose. File names are never sent, because they often contain the learner's name.
 - Before sending, the outgoing text is checked again for the learner's name, emails, phone numbers, SSNs and record numbers. If any are found, nothing is sent.
 - The model is told to keep placeholders, not to infer identities, not to repeat sensitive details, and not to retain or reuse the content. Actual retention depends on the provider's API policy. OpenAI requests use `store: false`.
 - `_headers` sets a Content-Security-Policy that allows network connections only to `api.anthropic.com` and `api.openai.com`.

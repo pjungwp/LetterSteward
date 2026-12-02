@@ -55,9 +55,9 @@ t('maximum neutralizes gendered words', !/\bWomen's Rowing\b/.test(max) || !/\bh
 
 // ---- restore ----
 {
-  const key = std.key; key.set('[LEARNER]', { orig: 'Jordan Whitfield' });
+  const key = std.key; key.set('[name]', { orig: 'Jordan Whitfield' });
   const p = [...key.keys()].find(k => k.startsWith('[PERSON'));
-  const back = S.restore(`I recommend [LEARNER]. ${p} agrees. [DATE] stays.`, key);
+  const back = S.restore(`I recommend [name]. ${p} agrees. [DATE] stays.`, key);
   t('restore fills names locally and leaves generic placeholders', back.startsWith('I recommend Jordan Whitfield.') && !back.includes('[PERSON') && back.includes('[DATE]'), back);
 }
 
@@ -78,18 +78,29 @@ t('summary finds CV sections', ['education', 'leadership', 'research', 'publicat
 t('summary finds themes', sum.themes.length >= 4 && sum.themes.some(x => x.key === 'leadership'), sum.themes.map(x => x.key));
 t('summary finds measurable accomplishments', sum.quantified.some(q => /300 uninsured/.test(q.s)));
 t('summary finds leadership roles', sum.leaderRoles.some(r => /Founder/.test(r)));
-const pr = SUM.prompts(sum, 'residency', { relationship: 'Attending on L&D' });
-t('prompts are produced for the writing type', pr.prompts.length >= 5 && pr.outline.length >= 5);
-const pk = SUM.packet(sum, pr, {});
-t('packet contains no learner identifiers', !/Jordan|Whitfield|@example|Brennan/.test(pk));
+const pts = SUM.points(sum);
+t('writing points are produced (max 6)', pts.length >= 3 && pts.length <= 6, pts);
+const pk = SUM.packet(sum);
+t('summary packet contains no learner identifiers', !/Jordan|Whitfield|@example|Brennan/.test(pk));
+t('general letter prompts exist', SUM.TIPS.length >= 5 && pk.includes(SUM.TIPS[0]));
 
-// ---- AI prompt ----
-const msg = AI.build({ summaryText: pk, notes: 'Strong on L&D.', docs: [{ name: 'Personal statement 1', text: std.docs[0].text }], purpose: 'OB/GYN residency', relationship: 'Attending', length: 400, includeDocs: true }, 'residency', 'neutral');
-t('system prompt carries privacy and no-retention rules', /do not retain/i.test(msg.system) && /Keep every placeholder exactly/.test(msg.system) && /HIPAA/.test(msg.system) && /FERPA/.test(msg.system));
-t('system prompt carries the chosen tone', /Cautiously neutral/.test(msg.system));
+// ---- strict default ----
+const strict = S.scrubAll(docs, {}).docs.map(d => d.text).join('\n');
+t('strict default removes schools, places and countries', !/Ridgeline|Ohio|Millbrook|Brookhaven/.test(strict), strict.match(/.{0,20}(?:Ridgeline|Ohio|Millbrook|Brookhaven).{0,20}/g));
+t('strict default uses [name] for the learner', strict.includes('[name]') && !strict.includes('[LEARNER]'));
+t('strict default neutralizes gendered pronouns', !/\b(?:she|her|he|his)\b/i.test(strict), strict.match(/.{0,20}\b(?:she|her|he|his)\b.{0,20}/gi));
+
+// ---- AI prompts ----
+const m = { summaryText: pk, docs: [{ name: 'Personal statement 1', text: std.docs[0].text }], purpose: 'OB/GYN residency', length: 400, qa: [{ q: 'What moment stood out?', a: 'She ran the hemorrhage drill.' }] };
+const msg = AI.build(m, 'neutral');
+t('draft prompt carries privacy and no-retention rules', /do not retain/i.test(msg.system) && /Keep every placeholder exactly/.test(msg.system) && /HIPAA/.test(msg.system) && /FERPA/.test(msg.system));
+t('draft prompt refers to the learner as [name]', /Refer to the learner as \[name\]/.test(msg.system));
+t('draft prompt carries the chosen tone', /Cautiously neutral/.test(msg.system));
+t("draft prompt includes the writer's answers", msg.user.includes('A: She ran the hemorrhage drill.'));
 t('user message holds scrubbed text only', !/Jordan|Whitfield|Brennan|Larkspur/.test(msg.user));
-const msg2 = AI.build({ summaryText: 'S', docs: [{ name: 'x', text: 'SECRET-DOC' }], includeDocs: false }, 'reference', 'balanced');
-t('summary-only mode leaves the documents out', !msg2.user.includes('SECRET-DOC'));
+const q = AI.buildQuestions(m);
+t('question prompt prioritizes unique anecdotes and strengths', /unique anecdote/.test(q.system) && /distinctive strengths/.test(q.system) && !q.user.includes('A: '));
+t('questions are parsed', AI.parseQuestions('Q: One?\nQ: Two?\nnoise').length === 2);
 t('split separates letter and notes', (r => r.letter === 'Dear committee.' && r.notes === '- verify dates')(AI.split('Dear committee.\n---\nNotes for the writer:\n- verify dates')));
 
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
