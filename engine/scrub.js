@@ -214,7 +214,25 @@
     return String(text).replace(/\[(?:name|PERSON \d+|SCHOOL \d+|INSTITUTION \d+)\]/g, (m) => { const k = key && key.get(m); return k ? k.orig : m; });
   }
 
-  const API = { guessLearner, LEVELS, ALWAYS, catsFor, healthSpans, patientSpans, detectAll, isOn, spKey, scrubAll, render, placeholder, validate, restore, CATS: D.CATS };
+  // what kind of document this is, decided by its content; the file name is only a hint. Only writing ABOUT the
+  // learner (evaluations, prior letters) is third-party: a first-person statement stays the learner's own account,
+  // whatever the file is called (a file named "letter request" or "reference packet" is often the learner's own).
+  function docKind(name, text) {
+    const t = String(text || '').slice(0, 20000), c = D.classify('', t), byName = D.classify(name || '', '');
+    const words = (t.match(/[A-Za-z']+/g) || []).length || 1;
+    const mine = (t.match(/\b(?:my|me|myself)\b/gi) || []).length / words;
+    const about = (t.match(/\b(?:the (?:student|applicant|candidate|resident|learner)|he|she|his|him|hers?)\b/gi) || []).length / words;
+    const evalWords = /\b(?:evaluation|evaluator|evaluated|clerkship grade|recommend(?:ation)?|i (?:have )?(?:known|supervised|worked with|had the (?:pleasure|privilege))|pleasure to (?:write|recommend)|to whom it may concern|dean'?s letter|mspe)\b/i.test(t);
+    if (c === 'cv' || c === 'scores' || c === 'transcript') return 'cv';
+    if ((c === 'lor' || c === 'mspe' || evalWords) && about > mine) return 'eval';
+    if (c === 'ps' || mine >= 0.008 && mine >= about) return 'ps';
+    if (byName === 'cv') return 'cv';
+    if ((byName === 'lor' || byName === 'mspe') && about > mine) return 'eval';
+    if (byName === 'ps') return 'ps';
+    return mine > about ? 'ps' : 'other';
+  }
+
+  const API = { docKind, guessLearner, LEVELS, ALWAYS, catsFor, healthSpans, patientSpans, detectAll, isOn, spKey, scrubAll, render, placeholder, validate, restore, CATS: D.CATS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.LS_SCRUB = API;
 })(typeof self !== 'undefined' ? self : this);

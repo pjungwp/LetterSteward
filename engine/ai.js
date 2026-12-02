@@ -5,6 +5,8 @@
   const SUM = (typeof module !== 'undefined' && module.exports) ? require('./summarize.js') : root.LS_SUM;
 
   const PROVIDERS = {
+    // default: Dr. Lin's Claude account through the app's own relay (/api/ai); needs the LetterSteward password, no key
+    relay: { label: "Claude (Dr. Lin's account)", model: 'claude-opus-5-5', relay: true, policy: 'https://privacy.claude.com/en/collections/10672567-claude-api-for-business' },
     anthropic: { label: 'Claude (Anthropic)', model: 'claude-opus-5-5', keyHint: 'sk-ant-…', policy: 'https://privacy.claude.com/en/collections/10672567-claude-api-for-business' },
     openai: { label: 'ChatGPT (OpenAI)', model: 'gpt-5', keyHint: 'sk-…', policy: 'https://platform.openai.com/docs/guides/your-data' },
   };
@@ -87,6 +89,27 @@
     return P.join('\n');
   }
 
+  // one self-contained prompt to paste into any AI chat: questions first, then a draft after the writer answers
+  function buildPortable(m, toneKey) {
+    const tone = SUM.TONES[toneKey] || SUM.TONES.balanced;
+    return [
+      BASE('Work with me in two steps.'),
+      '',
+      HONESTY,
+      '',
+      'STEP 1: Before writing anything, ask me 2 to 4 short, specific questions, most important first, one per line. Prioritize: (1) a unique anecdote I personally witnessed; (2) a strength I observed and what it looked like in practice; (3) my relationship to the learner (role, setting, how long); (4) the reason for my endorsement. Build on what I already said. I may not remember; never pressure me to invent an example. Never ask for names, dates, places, health or other identifying details. Then wait for my answers.',
+      '',
+      'STEP 2: After I answer (or say I don\'t remember), write the letter:',
+      `- Tone: ${tone.guide}`,
+      `- About ${m.length || 400} words. First person, as me.`,
+      "- Build it around my own observations and the learner's most distinctive strengths, not a list of CV items. Prefer specific behavior to adjectives.",
+      '- ' + CHECK_FORMAT.replace(/^OUTPUT FORMAT: /, 'Format: '),
+      '',
+      '=== MATERIAL (de-identified) ===',
+      userMessage(m),
+    ].join('\n');
+  }
+
   function build(m, toneKey) { return { system: system(toneKey, m.length), user: userMessage(m) }; }
   function buildQuestions(m) { return { system: questionsSystem(), user: userMessage(m) }; }
   function buildRevision(m, draft, action) { return { system: reviseSystem(action), user: userMessage(m) + '\n\nCURRENT DRAFT (scrubbed):\n' + draft }; }
@@ -137,9 +160,37 @@
     return { text, model: j.model, truncated: j.status === 'incomplete' };
   }
 
-  async function draft(provider, opts) { return provider === 'openai' ? callOpenAI(opts) : callAnthropic(opts); }
+  // Server-sent events from the Messages API (streamed through the relay): text, stop reason and model
+  function parseSSE(raw) {
+    let text = '', stop = null, model = '', err = '';
+    for (const block of String(raw).split(/\r?\n\r?\n/)) {
+      const data = block.split(/\r?\n/).filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('');
+      if (!data) continue;
+      let e; try { e = JSON.parse(data); } catch (_) { continue; }
+      if (e.type === 'message_start' && e.message) model = e.message.model || model;
+      else if (e.type === 'content_block_delta' && e.delta && e.delta.type === 'text_delta') text += e.delta.text;
+      else if (e.type === 'message_delta' && e.delta && e.delta.stop_reason) stop = e.delta.stop_reason;
+      else if (e.type === 'error') err = (e.error && e.error.message) || 'The AI service reported an error.';
+    }
+    return { text, stop, model, err };
+  }
+  async function callRelay({ password, model, system: sys, user, signal }) {
+    const r = await fetch('/api/ai', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-ls-password': password || '' }, body: JSON.stringify({ model: model || PROVIDERS.relay.model, system: sys, user }) });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      const e = new Error((j.error && j.error.message) || (r.status === 404 ? 'The AI relay is not available on this copy of the app.' : `AI error ${r.status}`));
+      e.status = r.status; throw e;
+    }
+    const out = parseSSE(await r.text());
+    if (out.err) throw new Error(out.err);
+    if (out.stop === 'refusal') throw new Error('The model declined this request. Review the material and try again.');
+    if (!out.text) throw new Error('The response contained no text.');
+    return { text: out.text, model: out.model, truncated: out.stop === 'max_tokens' };
+  }
 
-  const API = { PROVIDERS, PRIVACY_RULES, REVISIONS, system, questionsSystem, reviseSystem, parseQuestions, userMessage, build, buildQuestions, buildRevision, split, draft };
+  async function draft(provider, opts) { return provider === 'relay' ? callRelay(opts) : provider === 'openai' ? callOpenAI(opts) : callAnthropic(opts); }
+
+  const API = { PROVIDERS, PRIVACY_RULES, REVISIONS, system, questionsSystem, reviseSystem, parseQuestions, userMessage, build, buildQuestions, buildRevision, split, draft, buildPortable, parseSSE, callRelay };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.LS_AI = API;
 })(typeof self !== 'undefined' ? self : this);

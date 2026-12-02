@@ -104,6 +104,13 @@ t('no learner guessed from a heading-only document', S.guessLearner([{ name: 'a'
 { const d = [{ id: 1, text: 'The patients were kind and the team worked hard every single day on the ward.', overrides: {} }]; S.detectAll(d, {});
   t('ordinary text is not over-flagged', S.scrubAll(d, {}).docs[0].text === d[0].text, S.scrubAll(d, {}).docs[0].text); }
 
+// ---- document type: content decides, the file name is only a hint ----
+t('a personal statement named like a letter is still the learner\'s own account', S.docKind('GC_Letter_request_packet.pdf', read('sample-personal-statement.txt')) === 'ps');
+t('first-person statement without a heading is the learner\'s account', S.docKind('reference-materials.docx', 'Many patients came in with little understanding of their conditions, something I observed across patients. I am especially interested in AI research and I want to stay involved in research throughout my career. My time in clinic taught me to listen.') === 'ps');
+t('an evaluation is third-party feedback', S.docKind('notes.txt', read('sample-evaluation-patient-details.txt')) === 'eval');
+t('a prior letter is third-party feedback', S.docKind('doc1.pdf', 'Dear Selection Committee,\nIt is my pleasure to recommend Jordan. I supervised her for a month. She was the strongest student on the team and her patients trusted her.') === 'eval');
+t('a CV is the learner\'s account', S.docKind('letter.pdf', read('sample-cv.txt')) === 'cv');
+
 // ---- AI prompts ----
 const m = { purpose: 'OB/GYN residency', length: 400, points: br.points.slice(0, 4).map(p => ({ label: p.label, text: p.text, sourceLabel: p.sourceLabel })), docs: [] };
 const msg = AI.build(m, 'neutral');
@@ -120,5 +127,13 @@ t('questions are parsed and capped at 4', AI.parseQuestions('Q: 1?\nQ: 2?\nQ: 3?
 const rv = AI.buildRevision(m, 'Dear committee, [name] is great.', 'warmer');
 t('revision sends the current draft with the action', /warmer/.test(rv.system) && rv.user.includes('CURRENT DRAFT'));
 t('split separates letter and claims', (r => r.letter === 'Dear committee.' && r.notes === '- verify dates')(AI.split('Dear committee.\n---\nCheck these claims:\n- verify dates')));
+
+{ const sse = 'event: message_start\ndata: {"type":"message_start","message":{"model":"claude-opus-5-5"}}\n\nevent: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Dear "}}\n\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"committee"}}\n\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}\n\n';
+  const o = AI.parseSSE(sse); t('relay stream is parsed into text, model and stop reason', o.text === 'Dear committee' && o.model === 'claude-opus-5-5' && o.stop === 'end_turn', o); }
+t('relay is the default provider and needs no key', AI.PROVIDERS.relay && AI.PROVIDERS.relay.relay === true && Object.keys(AI.PROVIDERS)[0] === 'relay');
+
+{ const pp = AI.buildPortable(m, 'balanced');
+  t('portable prompt asks questions first, then drafts, with honesty and privacy rules', /STEP 1/.test(pp) && /unique anecdote/.test(pp) && /STEP 2/.test(pp) && /Never invent anecdotes/.test(pp) && /Keep every placeholder exactly/.test(pp) && /Check these claims/.test(pp));
+  t('portable prompt holds scrubbed material only', !/Jordan|Whitfield|Brennan|Larkspur/.test(pp) && /APPROVED POINTS/.test(pp)); }
 
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

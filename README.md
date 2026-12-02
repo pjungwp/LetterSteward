@@ -13,6 +13,13 @@ Static site with no server, no build step and no account. Everything runs in the
    - **Start writing:** a local editor with a suggested structure and your selected points. It never writes the letter for you.
    - **Ask AI to help (optional):** "Ask me better questions" (2–4 questions, one at a time, "I don't remember" is fine) or "Draft from my approved points" (one editable draft, a "Check these claims" list, and Make warmer / Make more concise / Strengthen the opening). Three-tone comparison, model, length and provider are under More options.
 
+## Password and AI on Dr. Lin's account
+The app opens only with a password Dr. Lin hands out. AI requests then go through `netlify/edge-functions/ai.js` (served at `/api/ai`), which holds the Claude key on the server, checks the password on every request, streams the answer back, and stores nothing. Set these in Netlify (Project configuration → Environment variables), then redeploy:
+- `ANTHROPIC_API_KEY`: the Claude API key
+- `LETTERSTEWARD_PASSWORDS`: one or more passwords separated by commas; remove one to revoke it
+
+People can still use their own key (More options → Provider), or **Copy a prompt for your own AI**, which builds a scrubbed, ready-to-paste prompt and sends nothing. On `localhost` the lock is skipped for development (add `?lock` to test it).
+
 ## Header
 Same pattern as Dr. Lin's other apps: a navy bar with New letter, **Downloads** (writing brief, scrubbed documents, my letter, install), **Share** (a QR code drawn on this device, plus copy link and a downloadable QR image), **?** for privacy and help, and the avatar menu. `shell.js` runs the header. `manifest.webmanifest` and `sw.js` make the app installable and usable offline. The service worker caches only the app's own files, never documents or letters.
 

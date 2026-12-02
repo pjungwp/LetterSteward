@@ -15,7 +15,7 @@
     questions: null, answers: [], skipped: new Set(), letter: '', coach: null, drafts: null, view: 'start',
   });
   let st = fresh();
-  const ai = { provider: store.get('ls.provider') || 'anthropic', keys: {} };
+  const ai = { provider: AI.PROVIDERS[store.get('ls.provider')] ? store.get('ls.provider') : 'relay', keys: {} };
 
   // ---------- views ----------
   function show(v) {
@@ -56,7 +56,7 @@
   }
 
   // ---------- documents ----------
-  function kindOf(name, text) { const c = D.classify(name, text); return c === 'ps' ? 'ps' : c === 'cv' ? 'cv' : (c === 'lor' || c === 'mspe') ? 'eval' : 'other'; }
+  const kindOf = (name, text) => S.docKind(name, text);
   function addDoc(name, text) {
     text = String(text || '').replace(/\r\n?/g, '\n').replace(/ /g, ' ');
     if (!text.trim()) { fileNote(`${name}: no readable text found.`); return; }
@@ -68,11 +68,12 @@
   const notes = [];
   function fileNote(msg) { notes.push(msg); renderFiles(); toast(msg); }
   function renderFiles() {
-    $('#files').innerHTML = st.docs.map(d => `<span class="file">${esc(d.name)}<button class="x" data-del="${d.id}" aria-label="Remove ${esc(d.name)}">✕</button></span>`).join('')
+    $('#files').innerHTML = st.docs.map(d => `<span class="file">${esc(d.name)}<select class="kind" data-kind="${d.id}" aria-label="Type of ${esc(d.name)}" title="What is this document? Only evaluations and prior letters count as third-party feedback.">${Object.entries(KINDS).map(([k, t]) => `<option value="${k}"${k === d.kind ? ' selected' : ''}>${t}</option>`).join('')}</select><button class="x" data-del="${d.id}" aria-label="Remove ${esc(d.name)}">✕</button></span>`).join('')
       + notes.map(n => `<span class="file bad">${esc(n)}</span>`).join('');
   }
   function delDoc(id) { st.docs = st.docs.filter(d => d.id !== id); st.dirty = true; renderFiles(); updatePrepare(); if (st.brief) prepare(false); }
   $('#files').addEventListener('click', e => { const id = +e.target.dataset.del; if (id) delDoc(id); });
+  $('#files').addEventListener('change', e => { const d = st.docs.find(x => x.id === +e.target.dataset.kind); if (!d) return; d.kind = e.target.value; if (st.brief) prepare(false); });
   for (const b of ['#btnPaste', '#btnPaste2']) $(b).addEventListener('click', () => { $('#pasteText').value = ''; $('#dlgPaste').showModal(); });
   $('#dlgPaste').addEventListener('close', () => { if ($('#dlgPaste').returnValue === 'ok') addDoc(`Pasted text ${st.docs.length + 1}`, $('#pasteText').value); });
 
@@ -188,7 +189,7 @@
       return `<div class="point${s.use ? ' used' : ''}" data-id="${p.id}">
         <div class="p-label">${esc(p.label)}</div>
         ${s.editing ? `<textarea class="p-edit" rows="3">${esc(ptext(p))}</textarea>` : `<div class="p-text">${esc(ptext(p))}</div>`}
-        <div class="p-meta"><span class="src src-${p.source}">${esc(p.sourceLabel)}</span><span class="muted small">${p.source === 'writer' ? '' : 'Source: ' + esc(p.from)}</span>
+        <div class="p-meta"><span class="src src-${p.source}">${esc(p.sourceLabel)}</span><span class="muted small">${p.source === 'writer' ? '' : 'Source: ' + esc(p.from) + ' · <button class="link small" data-act="kind">wrong?</button>'}</span>
           <span class="p-acts"><button class="tiny${s.use ? ' on' : ''}" data-act="use">${s.use ? '✓ In letter' : 'Use in letter'}</button><button class="tiny" data-act="edit">${s.editing ? 'Done' : 'Edit'}</button><button class="tiny" data-act="dismiss">Dismiss</button></span></div>
       </div>`;
     }).join('') : '<p class="muted">No points yet. Add your observations or more documents.</p>';
@@ -199,6 +200,7 @@
   $('#btnMore').addEventListener('click', () => { st.showAll = !st.showAll; renderBrief(); });
   $('#points').addEventListener('click', e => {
     const act = e.target.dataset.act; if (!act) return;
+    if (act === 'kind') { show('docs'); toast('Set the right type for each document. Only evaluations and prior letters count as third-party feedback.'); return; }
     const id = e.target.closest('.point').dataset.id, p = st.brief.points.find(x => x.id === id), s = pstate(p);
     if (act === 'use') s.use = !s.use;
     if (act === 'dismiss') { s.dismissed = true; toast('Point dismissed.'); }
@@ -318,7 +320,7 @@
     $('#letter').value = st.letter;
     $('#structure').innerHTML = SUM.STRUCTURE.map(s => `<li>${esc(s)}</li>`).join('');
     const pts = approved();
-    $('#sidePoints').innerHTML = pts.length ? pts.map(p => `<div class="side-pt"><span class="src src-${p.source}">${esc(p.sourceLabel)}</span><div>${esc(ptext(p))}</div><button class="tiny" data-ins="${p.id}">Insert</button></div>`).join('') : '<p class="muted small">No points selected. Pick some in the brief.</p>';
+    $('#sidePoints').innerHTML = pts.length ? pts.map(p => `<div class="side-pt"><span class="src src-${p.source}">${esc(p.sourceLabel)}</span>${p.source === 'writer' ? '' : `<span class="muted small"> from ${esc(p.from)}</span>`}<div>${esc(ptext(p))}</div><button class="tiny" data-ins="${p.id}">Insert</button></div>`).join('') : '<p class="muted small">No points selected. Pick some in the brief.</p>';
   }
   $('#letter').addEventListener('input', () => { st.letter = $('#letter').value; });
   $('#sidePoints').addEventListener('click', e => {
@@ -342,8 +344,11 @@
     const p = ai.provider, P = AI.PROVIDERS[p];
     $('#aiProvider').value = p; $('#aiModel').value = store.get('ls.model.' + p) || P.model;
     $('#aiKey').value = ai.keys[p] || store.get('ls.key.' + p) || ''; $('#aiKey').placeholder = `${P.label} API key (kept in memory only)`;
+    $('#aiKey').hidden = !!P.relay; $('#aiRemember').closest('label').hidden = !!P.relay;
     $('#aiRemember').checked = !!store.get('ls.key.' + p);
-    $('#provLine').innerHTML = `${esc(P.label)} · <a href="${P.policy}" target="_blank" rel="noopener noreferrer">data policy</a>`;
+    $('#provLine').innerHTML = P.relay
+      ? `<span class="ai-acct"><span class="dot"></span>Ready: using Dr. Lin’s Claude account, no key needed · <a href="${P.policy}" target="_blank" rel="noopener noreferrer">data policy</a></span>`
+      : `${esc(P.label)} · <a href="${P.policy}" target="_blank" rel="noopener noreferrer">data policy</a>`;
     $('#policyLink').href = P.policy;
   }
   $('#aiProvider').addEventListener('change', () => { ai.provider = $('#aiProvider').value; store.set('ls.provider', ai.provider); loadProvider(); });
@@ -372,11 +377,14 @@
     return !hard.length;
   }
   // checkpoint: show and confirm exactly what will be sent
-  function checkpoint(build) {
+  function checkpoint(build, local) {
     return new Promise(res => {
-      if (!$('#aiKey').value.trim()) { toast(`Enter your ${AI.PROVIDERS[ai.provider].label} API key first.`); $('#aiKey').focus(); return res(null); }
+      if (local) { /* a prompt to copy: nothing is sent, so no key or password */ }
+      else if (AI.PROVIDERS[ai.provider].relay) { if (!pwd()) { if (window.LS_LOCK && !window.LS_LOCK.local) window.LS_LOCK.reprompt('Enter your LetterSteward password to use AI.'); else toast('Dr. Lin’s account works only on the published app. Use your own key under More options.'); return res(null); } }
+      else if (!$('#aiKey').value.trim()) { toast(`Enter your ${AI.PROVIDERS[ai.provider].label} API key first.`); $('#aiKey').focus(); return res(null); }
       const items = payloadItems(), dlg = $('#dlgSend'), hr = highRisk();
-      $('#sendOk').textContent = `Send to ${AI.PROVIDERS[ai.provider].label.split(' ')[0]}`;
+      $('#sendOk').textContent = local ? 'Create prompt' : `Send to ${AI.PROVIDERS[ai.provider].label.split(' ')[0]}`;
+      $('#dlgSend h2').textContent = local ? 'Exactly what the prompt will contain' : 'Exactly what will be sent';
       $('#sendBlock').innerHTML = hr.length ? `<p class="issue">⛔ Resolve in privacy review first: ${hr.map(c => esc(c.what)).join(', ')}.</p>` : '';
       $('#sendDocs').checked = false;
       $('#sendItems').innerHTML = items.length ? items.map((it, i) => `<div class="send-item"><input type="checkbox" data-si="${i}" checked aria-label="Include this item"><div class="grow"><div class="small"><b>${esc(it.label)}</b> <span class="src">${esc(it.sourceLabel)}</span></div><textarea rows="2" data-st="${i}">${esc(it.text)}</textarea></div></div>`).join('') : '<p class="muted">No approved points yet. Only the letter purpose will be sent.</p>';
@@ -393,14 +401,17 @@
       dlg.showModal();
     });
   }
-  const call = (msg, signal) => AI.draft(ai.provider, { key: $('#aiKey').value.trim(), model: $('#aiModel').value.trim() || AI.PROVIDERS[ai.provider].model, system: msg.system, user: msg.user, signal });
+  // a refused password (changed or revoked) asks for it again; the work on the page is kept
+  const aiErr = e => { if (e.status === 401 && window.LS_LOCK && !window.LS_LOCK.local) window.LS_LOCK.reprompt('Your password was not accepted. Enter it again, then retry.'); return e.message; };
+  const pwd = () => (window.LS_LOCK && window.LS_LOCK.password()) || '';
+  const call = (msg, signal) => AI.draft(ai.provider, { password: pwd(), key: $('#aiKey').value.trim(), model: $('#aiModel').value.trim() || AI.PROVIDERS[ai.provider].model, system: msg.system, user: msg.user, signal });
 
   // coaching: questions one at a time
   $('#btnCoach').addEventListener('click', async () => {
     const r = await checkpoint(m => AI.buildQuestions(m)); if (!r) return;
     st.coach = { loading: true, qs: [], i: 0, answers: [] }; renderCoach();
     try { const out = await call(r.msg); st.coach = { qs: AI.parseQuestions(out.text), i: 0, answers: [] }; if (!st.coach.qs.length) st.coach.error = 'No questions came back. Try again.'; }
-    catch (e) { st.coach = { qs: [], i: 0, answers: [], error: e.message }; }
+    catch (e) { st.coach = { qs: [], i: 0, answers: [], error: aiErr(e) }; }
     renderCoach();
   });
   function renderCoach() {
@@ -439,7 +450,7 @@
     st.drafts = { m: r.m, list: tones.map(t => ({ tone: t, status: 'loading' })) }; renderDraft();
     await Promise.all(st.drafts.list.map(async d => {
       try { const out = await call(AI.build(r.m, d.tone), signal); Object.assign(d, { status: 'done', ...AI.split(out.text), truncated: out.truncated }); }
-      catch (e) { if (e.name !== 'AbortError') Object.assign(d, { status: 'error', error: e.message }); }
+      catch (e) { if (e.name !== 'AbortError') Object.assign(d, { status: 'error', error: aiErr(e) }); }
       renderDraft();
     }));
   });
@@ -469,10 +480,19 @@
       if (!outgoingOK(msg.user)) return;
       d.status = 'loading'; renderDraft();
       try { const out = await call(msg); Object.assign(d, { status: 'done', ...AI.split(out.text), truncated: out.truncated }); }
-      catch (err) { Object.assign(d, { status: 'error', error: err.message }); }
+      // a failed revision keeps the draft as it was
+      catch (err) { d.status = 'done'; toast('Revision failed: ' + aiErr(err)); }
       renderDraft();
     }
   });
+
+  // a prompt to paste into the writer's own AI: same checkpoint, no request
+  $('#btnPortable').addEventListener('click', async () => {
+    const r = await checkpoint(m => ({ user: AI.buildPortable(m, $('#aiTone').value) }), true); if (!r) return;
+    $('#portableText').value = r.msg.user; $('#portable').classList.remove('hidden'); $('#portable').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('#btnCopyPrompt').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#portableText').value); toast('Prompt copied. Paste it into your AI.'); } catch (_) { $('#portableText').select(); toast('Press Ctrl+C (or ⌘C) to copy.'); } });
+  $('#btnDlPrompt').addEventListener('click', () => download(`letter-prompt-${stamp()}.txt`, $('#portableText').value));
 
   renderFiles(); updatePrepare(); show('start');
   // for the header (shell.js): what can be downloaded right now
