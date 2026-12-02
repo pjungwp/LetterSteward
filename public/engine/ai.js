@@ -7,9 +7,9 @@
 
   const PROVIDERS = {
     // default: Dr. Lin's Claude account through the app's own relay (/api/ai); needs the LetterSteward password, no key
-    relay: { label: "Claude (Dr. Lin's account)", model: 'claude-opus-5-5', relay: true, policy: 'https://privacy.claude.com/en/collections/10672567-claude-api-for-business' },
-    anthropic: { label: 'Claude (Anthropic)', model: 'claude-opus-5-5', keyHint: 'sk-ant-…', policy: 'https://privacy.claude.com/en/collections/10672567-claude-api-for-business' },
-    openai: { label: 'ChatGPT (OpenAI)', model: 'gpt-5', keyHint: 'sk-…', policy: 'https://platform.openai.com/docs/guides/your-data' },
+    relay: { label: "Lin's Claude (password)", model: 'claude-opus-5-5', relay: true, policy: 'https://privacy.claude.com/en/collections/10672567-claude-api-for-business' },
+    anthropic: { label: 'Claude, my own API key', model: 'claude-opus-5-5', keyHint: 'sk-ant-…', policy: 'https://privacy.claude.com/en/collections/10672567-claude-api-for-business' },
+    openai: { label: 'ChatGPT, my own API key', model: 'gpt-5', keyHint: 'sk-…', policy: 'https://platform.openai.com/docs/guides/your-data' },
   };
 
   const PRIVACY_RULES = [

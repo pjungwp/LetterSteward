@@ -26,7 +26,7 @@
   });
   $('#mePop').addEventListener('click', e => {
     const b = e.target.closest('[data-me]'); if (!b) return; closeAll();
-    ({ help: () => $('#dlgHelp').showModal(), install: () => installNow(), share: () => openShare(), new: () => $('#btnNew').click(), lock: () => window.LS_LOCK && window.LS_LOCK.lock() })[b.dataset.me]();
+    ({ help: () => $('#dlgHelp').showModal(), install: () => installNow(), share: () => openShare(), new: () => $('#btnNew').click(), lock: () => { if (window.LS_LOCK) window.LS_LOCK.forget(); window.LS_APP.toast('Password forgotten on this device.'); } })[b.dataset.me]();
   });
 
   // share: a QR code drawn on this device, the link, and the system share sheet
@@ -73,6 +73,5 @@
   $('#instTabs').addEventListener('click', e => { const b = e.target.closest('[data-pl]'); if (b) pick(b.dataset.pl); });
   $('#doInstall').addEventListener('click', () => { $('#dlgInstall').close(); installNow(); });
 
-  if (window.LS_LOCK && window.LS_LOCK.local) { const b = $('[data-me="lock"]'); if (b) b.hidden = true; }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

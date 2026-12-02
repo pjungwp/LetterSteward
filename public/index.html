@@ -15,7 +15,7 @@
 </head>
 <body>
   <header class="top">
-    <button class="brand" id="btnHome" title="Back to the brief"><img src="icons/logo-96.png" alt="" width="36" height="36"><span class="brand-text"><b>LetterSteward</b><span>Reference letter concierge</span></span></button>
+    <button class="brand" id="btnHome" title="Home"><img src="icons/logo-96.png" alt="" width="36" height="36"><span class="brand-text"><b>LetterSteward</b><span>Reference letter concierge</span></span></button>
     <nav class="top-right" aria-label="App">
       <button class="top-new" id="btnNew" title="Start a new letter"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New letter</span></button>
       <div class="hdr-pop-wrap"><button class="icon-btn" id="dlBtn" data-pop="dlPop" title="Downloads" aria-label="Downloads" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg></button>
@@ -38,7 +38,7 @@
           <button data-me="install">Install this app</button>
           <button data-me="share">Share this app</button>
           <button data-me="new">Start a new letter</button>
-          <button data-me="lock">🔒 Lock app</button>
+          <button data-me="lock">Forget the Lin’s Claude password</button>
         </div></div>
     </nav>
   </header>
@@ -152,12 +152,12 @@
       <div class="panel-head"><button class="back" data-back>← Back to brief</button><h2>Ask AI to help me strengthen this letter</h2></div>
       <div class="card tight">
         <div class="row">
+          <label class="inline small"><b>AI</b><select id="aiProvider" aria-label="Which AI to use"></select></label>
           <input id="aiKey" type="password" autocomplete="off" spellcheck="false" class="grow">
-          <span class="muted small" id="provLine"></span>
         </div>
+        <div class="muted small" id="provLine"></div>
         <details class="adv"><summary>More options</summary>
           <div class="two">
-            <label class="field">Provider<select id="aiProvider"></select></label>
             <label class="field">Model<input id="aiModel" autocomplete="off"></label>
             <label class="field">Tone<select id="aiTone"></select></label>
             <label class="field">Length (words)<input id="aiLen" type="number" min="150" max="1000" step="50" value="400"></label>
@@ -241,7 +241,7 @@
         <li><b>No server.</b> Files are read in this browser tab and kept only in memory. Closing the tab erases them.</li>
         <li><b>Assisted privacy review, not a guarantee.</b> Rules remove names, contact details, IDs, addresses, cities, states, countries, schools, hospitals, dates, titles, publications, gender, demographics, age, visa status, patient details and personal health details. The learner becomes [name]. Rules can miss free-text clues, so review the text yourself.</li>
         <li><b>The writing brief is built by rules</b>, not AI. Each point shows where it came from: your observation, the learner’s account, or third-party feedback.</li>
-        <li><b>AI is optional.</b> Before anything is sent you see exactly what goes: by default only your approved points and answers, never file names. With your LetterSteward password, requests go through the app’s own relay to Claude on Dr. Lin’s account; the key stays on the server and the relay stores nothing. You can use your own API key instead under More options. A prompt cannot control what a provider retains; its policy does.</li>
+        <li><b>AI is optional.</b> Before anything is sent you see exactly what goes: by default only your approved points and answers, never file names. With “Lin’s Claude” (password from Dr. Lin), requests go through the app’s own relay to Claude on Dr. Lin’s account; the key stays on the server and the relay stores nothing. Everything else in the app works without a password. You can use your own API key instead under More options. A prompt cannot control what a provider retains; its policy does.</li>
         <li><b>Real names</b> can be filled back into your letter on this device only.</li>
       </ul>
       <div class="btns end"><button value="ok" class="primary">Close</button></div>

@@ -23,6 +23,7 @@
     st.view = v;
     $$('.view').forEach(x => x.classList.toggle('hidden', x.id !== 'v-' + v));
     hidePop();
+    if (v === 'start') $('#btnPrepare').textContent = st.brief ? 'Back to writing brief' : 'Prepare writing brief';
     if (v === 'brief') renderBrief();
     if (v === 'privacy') renderPrivacy();
     if (v === 'docs') renderDocs();
@@ -30,13 +31,33 @@
     if (v === 'ai') renderAI();
     window.scrollTo(0, 0);
   }
-  $$('[data-back]').forEach(b => b.addEventListener('click', () => show('brief')));
-  $('#btnHome').addEventListener('click', () => show(st.brief ? 'brief' : 'start'));
+  // browser / phone back button moves one level up inside the app: panel -> brief -> start
+  const LEVEL = { start: 0, brief: 1 }, lvl = v => LEVEL[v] ?? 2;
+  const stack = ['start'];
+  history.replaceState({ ls: 'start' }, '');
+  function nav(v) {
+    if (v !== 'start' && !st.brief) v = 'start';
+    const cur = stack[stack.length - 1];
+    if (v === cur) return show(v);
+    if (lvl(v) > lvl(cur)) { stack.push(v); history.pushState({ ls: v }, ''); return show(v); }
+    const i = stack.lastIndexOf(v);
+    if (lvl(v) < lvl(cur) && i >= 0) { history.go(i - (stack.length - 1)); return; } // popstate shows it
+    stack[stack.length - 1] = v; history.replaceState({ ls: v }, ''); show(v);
+  }
+  window.addEventListener('popstate', e => {
+    const v = e.state && e.state.ls; if (!v) return;
+    const i = stack.lastIndexOf(v);
+    if (i >= 0) stack.length = i + 1; else stack.push(v);
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    show(v);
+  });
+  $$('[data-back]').forEach(b => b.addEventListener('click', () => nav('brief')));
+  $('#btnHome').addEventListener('click', () => nav('start')); // home keeps everything; the Start page offers a way back to the brief
   $('#btnHelp').addEventListener('click', () => $('#dlgHelp').showModal());
   $('#btnNew').addEventListener('click', () => {
     if ((st.docs.length || st.letter) && !confirm('Start a new letter? This erases the current documents, brief and letter from this page.')) return;
     st = fresh(); notes.length = 0; for (const id of ['#obs', '#purpose', '#lnName', '#obs2', '#purpose2', '#lnName2']) $(id).value = '';
-    renderFiles(); updatePrepare(); show('start');
+    renderFiles(); updatePrepare(); nav('start');
   });
   window.addEventListener('beforeunload', e => { if (st.docs.length || st.letter) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -169,7 +190,7 @@
     const docs = [...st.out.values()].filter(o => o.doc.kind !== 'notes').map(o => ({ name: o.label, kind: o.doc.kind, text: o.text }));
     st.brief = SUM.brief(docs, [scrubbedNotes, answered].filter(Boolean).join('\n'));
     if (!st.questions) { st.questions = SUM.questions(st.brief, scrubbedNotes); st.answers = st.answers.filter(a => a.i >= 1000); st.skipped = new Set([...st.skipped].filter(i => i >= 1000)); }
-    if (navigate) show('brief'); else if (st.view === 'brief') renderBrief(); else if (st.view === 'privacy') renderPrivacy();
+    if (navigate) nav('brief'); else if (st.view === 'brief') renderBrief(); else if (st.view === 'privacy') renderPrivacy();
   }
   $('#btnPrepare').addEventListener('click', () => prepare(true));
 
@@ -200,7 +221,7 @@
   $('#btnMore').addEventListener('click', () => { st.showAll = !st.showAll; renderBrief(); });
   $('#points').addEventListener('click', e => {
     const act = e.target.dataset.act; if (!act) return;
-    if (act === 'kind') { show('docs'); toast('Set the right type for each document. Only evaluations and prior letters count as third-party feedback.'); return; }
+    if (act === 'kind') { nav('docs'); toast('Set the right type for each document. Only evaluations and prior letters count as third-party feedback.'); return; }
     const id = e.target.closest('.point').dataset.id, p = st.brief.points.find(x => x.id === id), s = pstate(p);
     if (act === 'use') s.use = !s.use;
     if (act === 'dismiss') { s.dismissed = true; toast('Point dismissed.'); }
@@ -238,10 +259,10 @@
   const guard = () => !highRisk().length || confirm('The privacy check still flags possible identifiers. Download anyway?');
   const briefPoints = () => approved().map(p => ({ ...p, text: ptext(p) }));
   $('#btnDlBrief').addEventListener('click', () => { if (guard()) download(`writing-brief-${stamp()}.txt`, SUM.briefText(st.brief, { purpose: scrubLine($('#purpose').value), points: briefPoints() })); });
-  $('#btnPrivacy').addEventListener('click', () => show('privacy'));
-  $('#btnDocs').addEventListener('click', () => show('docs'));
-  $('#btnWrite').addEventListener('click', () => show('editor'));
-  $('#btnAI').addEventListener('click', () => show('ai'));
+  $('#btnPrivacy').addEventListener('click', () => nav('privacy'));
+  $('#btnDocs').addEventListener('click', () => nav('docs'));
+  $('#btnWrite').addEventListener('click', () => nav('editor'));
+  $('#btnAI').addEventListener('click', () => nav('ai'));
 
   // ---------- privacy review ----------
   const PLAIN = { applicant: 'Learner’s name', person: 'Other names', email: 'Emails', phone: 'Phone numbers', address: 'Addresses', id: 'ID numbers', dob: 'Birth dates', url: 'Links', custom: 'Your removals', progdata: 'Program data', patient: 'Patient details', health: 'Health details', school: 'Schools', institution: 'Institutions', writerTitle: 'Titles', geo: 'Places & countries', gender: 'Gender', demographic: 'Identity details', identityOrg: 'Identity organizations', age: 'Ages', dates: 'Dates', training: 'Training level', scores: 'Scores', honors: 'Honors', pubs: 'Publications', visa: 'Visa / citizenship' };
@@ -347,7 +368,7 @@
     $('#aiKey').hidden = !!P.relay; $('#aiRemember').closest('label').hidden = !!P.relay;
     $('#aiRemember').checked = !!store.get('ls.key.' + p);
     $('#provLine').innerHTML = P.relay
-      ? `<span class="ai-acct"><span class="dot"></span>Ready: using Dr. Lin’s Claude account, no key needed · <a href="${P.policy}" target="_blank" rel="noopener noreferrer">data policy</a></span>`
+      ? `<span class="ai-acct"><span class="dot${pwd() ? '' : ' off'}"></span>${pwd() ? 'Lin’s Claude is ready.' : 'Lin’s Claude asks for the password Dr. Lin gave you.'} · <a href="${P.policy}" target="_blank" rel="noopener noreferrer">data policy</a></span>`
       : `${esc(P.label)} · <a href="${P.policy}" target="_blank" rel="noopener noreferrer">data policy</a>`;
     $('#policyLink').href = P.policy;
   }
@@ -380,7 +401,7 @@
   function checkpoint(build, local) {
     return new Promise(res => {
       if (local) { /* a prompt to copy: nothing is sent, so no key or password */ }
-      else if (AI.PROVIDERS[ai.provider].relay) { if (!pwd()) { if (window.LS_LOCK && !window.LS_LOCK.local) window.LS_LOCK.reprompt('Enter your LetterSteward password to use AI.'); else toast('Dr. Lin’s account works only on the published app. Use your own key under More options.'); return res(null); } }
+      else if (AI.PROVIDERS[ai.provider].relay) { if (!pwd()) { if (window.LS_LOCK) window.LS_LOCK.ask().then(ok => { loadProvider(); if (ok) checkpoint(build, local).then(res); else res(null); }); else res(null); return; } }
       else if (!$('#aiKey').value.trim()) { toast(`Enter your ${AI.PROVIDERS[ai.provider].label} API key first.`); $('#aiKey').focus(); return res(null); }
       const items = payloadItems(), dlg = $('#dlgSend'), hr = highRisk();
       $('#sendOk').textContent = local ? 'Create prompt' : `Send to ${AI.PROVIDERS[ai.provider].label.split(' ')[0]}`;
@@ -390,7 +411,7 @@
       $('#sendItems').innerHTML = items.length ? items.map((it, i) => `<div class="send-item"><input type="checkbox" data-si="${i}" checked aria-label="Include this item"><div class="grow"><div class="small"><b>${esc(it.label)}</b> <span class="src">${esc(it.sourceLabel)}</span></div><textarea rows="2" data-st="${i}">${esc(it.text)}</textarea></div></div>`).join('') : '<p class="muted">No approved points yet. Only the letter purpose will be sent.</p>';
       $('#sendOk').disabled = !!hr.length;
       dlg.addEventListener('close', () => {
-        if (dlg.returnValue === 'privacy') { show('privacy'); return res(null); }
+        if (dlg.returnValue === 'privacy') { nav('privacy'); return res(null); }
         if (dlg.returnValue !== 'ok') return res(null);
         $$('#sendItems [data-si]').forEach(c => { items[+c.dataset.si].on = c.checked; });
         $$('#sendItems [data-st]').forEach(t => { items[+t.dataset.st].text = scrubLine(t.value); });
@@ -402,7 +423,7 @@
     });
   }
   // a refused password (changed or revoked) asks for it again; the work on the page is kept
-  const aiErr = e => { if (e.status === 401 && window.LS_LOCK && !window.LS_LOCK.local) window.LS_LOCK.reprompt('Your password was not accepted. Enter it again, then retry.'); return e.message; };
+  const aiErr = e => { if (e.status === 401 && window.LS_LOCK) window.LS_LOCK.reprompt('Your password was not accepted. Enter it again, then retry.'); return e.message; };
   const pwd = () => (window.LS_LOCK && window.LS_LOCK.password()) || '';
   const call = (msg, signal) => AI.draft(ai.provider, { password: pwd(), key: $('#aiKey').value.trim(), model: $('#aiModel').value.trim() || AI.PROVIDERS[ai.provider].model, system: msg.system, user: msg.user, signal });
 
@@ -472,7 +493,7 @@
   $('#draftArea').addEventListener('input', e => { const i = e.target.dataset.d; if (i != null && e.target.matches('textarea')) st.drafts.list[+i].letter = e.target.value; });
   $('#draftArea').addEventListener('click', async e => {
     const t = e.target, i = +(t.dataset.d ?? t.dataset.use ?? t.dataset.copy); if (isNaN(i)) return; const d = st.drafts.list[i];
-    if (t.dataset.use != null) { st.letter = d.letter; show('editor'); toast('Draft moved into your letter. “Fill in real names” is under the editor.'); return; }
+    if (t.dataset.use != null) { st.letter = d.letter; nav('editor'); toast('Draft moved into your letter. “Fill in real names” is under the editor.'); return; }
     if (t.dataset.copy != null) { try { await navigator.clipboard.writeText(d.letter); toast('Copied.'); } catch (_) { toast('Copy failed.'); } return; }
     if (t.dataset.rev) {
       // the writer may have typed real names into the draft: scrub it again before it leaves
