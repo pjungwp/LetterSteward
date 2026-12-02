@@ -50,7 +50,8 @@
         <div class="hero-copy">
           <div class="hero-eyebrow"><span class="hero-dot"></span> A thoughtful letter starts here</div>
           <h1>Write a letter <em>only you</em> could write.</h1>
-          <p>Turn a learner’s CV, personal statement, and your own observations into a clear writing brief. Find the moments that make your recommendation memorable.</p>
+          <p class="hero-long">Turn a learner’s CV, personal statement, and your own observations into a clear writing brief. Find the moments that make your recommendation memorable.</p>
+          <p class="hero-short">Add the learner’s materials and your notes. Get a private writing brief.</p>
           <div class="hero-actions"><a class="btn hero-cta" href="#startWorkspace">Start a letter <span aria-hidden="true">→</span></a><span>AI help is there when you ask for it.</span></div>
         </div>
         <div class="hero-art" aria-hidden="true">
@@ -77,7 +78,7 @@
         <div class="start-grid">
           <div class="card start-upload">
             <div class="start-card-heading"><span class="start-card-icon" aria-hidden="true">↥</span><div><h3>1. Add learner materials</h3><p>Start with a document, a few notes, or both.</p></div></div>
-            <label class="drop" id="drop" tabindex="0" for="fileIn">
+            <label class="drop" id="drop" tabindex="0" role="button" for="fileIn">
               <input type="file" id="fileIn" multiple accept=".pdf,.docx,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
               <span class="drop-icon" aria-hidden="true">＋</span><b>Choose files or drop them here</b><span>Personal statement, CV, evaluations · PDF, DOCX, text</span>
             </label>
@@ -95,7 +96,7 @@
             </div>
           </div>
         </div>
-        <div class="start-finish"><p class="privacy-line"><span aria-hidden="true">◇</span> Files are processed in this browser. Nothing goes to an AI provider unless you choose to send it.</p><button class="primary big" id="btnPrepare" disabled>Prepare writing brief <span aria-hidden="true">→</span></button></div>
+        <div class="start-finish"><p class="privacy-line"><span aria-hidden="true">◇</span> Files are processed in this browser. Nothing goes to an AI provider unless you choose to send it.</p><button class="primary big" id="btnPrepare" disabled>Prepare writing brief</button></div>
       </div>
     </section>
 

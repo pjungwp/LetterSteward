@@ -111,6 +111,8 @@
   }
   const readFiles = async files => { for (const f of files) await readFile(f); };
   for (const id of ['#fileIn', '#fileIn2']) $(id).addEventListener('change', e => { readFiles([...e.target.files]); e.target.value = ''; });
+  // "Start a letter" scrolls to the upload without adding a #hash history entry (Back must keep moving between pages)
+  $('.hero-cta').addEventListener('click', e => { e.preventDefault(); $('#startWorkspace').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('#drop').focus({ preventScroll: true }); });
   const drop = $('#drop');
   drop.addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#fileIn').click(); }
