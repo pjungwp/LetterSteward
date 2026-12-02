@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LetterSteward</title>
+  <meta name="description" content="Turn a learner's materials into a private writing brief for a reference letter. AI help is optional.">
+  <link rel="icon" href="icons/favicon-48.png" sizes="48x48">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#203653">
+  <link rel="stylesheet" href="styles.css">
+  <script src="lock.js"></script>
+</head>
+<body>
+  <header class="top">
+    <button class="brand" id="btnHome" title="Back to the brief"><img src="icons/logo-96.png" alt="" width="36" height="36"><span class="brand-text"><b>LetterSteward</b><span>Reference letter concierge</span></span></button>
+    <nav class="top-right" aria-label="App">
+      <button class="top-new" id="btnNew" title="Start a new letter"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New letter</span></button>
+      <div class="hdr-pop-wrap"><button class="icon-btn" id="dlBtn" data-pop="dlPop" title="Downloads" aria-label="Downloads" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg></button>
+        <div class="hdr-pop" id="dlPop" hidden>
+          <div class="pop-h">Download</div>
+          <button data-dl="brief">Writing brief <span>scrubbed points and questions</span></button>
+          <button data-dl="scrubbed">Scrubbed documents <span>after your privacy review</span></button>
+          <button data-dl="letter">My letter <span>as written in the editor</span></button>
+          <hr>
+          <button data-dl="install">Install this app <span>works offline, on this device</span></button>
+        </div></div>
+      <button class="icon-btn" id="shareBtn" title="Share this app (QR code)" aria-label="Share this app"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2"/></svg></button>
+      <button class="icon-btn q" id="btnHelp" title="Privacy &amp; help" aria-label="Privacy and help">?</button>
+      <span class="tb-sep" aria-hidden="true"></span>
+      <div class="hdr-pop-wrap"><button class="me-btn" id="meBtn" data-pop="mePop" aria-haspopup="true" aria-expanded="false" title="About LetterSteward">
+        <span class="avatar-wrap"><img class="avatar" src="lin.png" alt=""><span class="avatar-fallback" aria-hidden="true">Dr.L</span></span><span class="me-c" aria-hidden="true">▾</span></button>
+        <div class="hdr-pop me-pop" id="mePop" hidden>
+          <div class="pop-id"><b>Dr. Lin</b><span class="small muted">● Local only. Files never leave this device unless you send them to AI.</span></div>
+          <button data-me="help">Privacy &amp; help</button>
+          <button data-me="install">Install this app</button>
+          <button data-me="share">Share this app</button>
+          <button data-me="new">Start a new letter</button>
+          <button data-me="lock">🔒 Lock app</button>
+        </div></div>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ START ============ -->
+    <section class="view" id="v-start">
+      <h1>Write a reference letter that sounds like you.</h1>
+      <p class="lede">Add the learner’s materials. LetterSteward prepares a private writing brief; you decide whether to use AI.</p>
+
+      <label class="drop" id="drop">
+        <input type="file" id="fileIn" multiple accept=".pdf,.docx,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+        <b>Add documents</b><span>Personal statement, CV, evaluations, prior letters · PDF, DOCX or text</span>
+      </label>
+      <div class="under-drop"><button class="link" id="btnPaste">Paste text instead</button></div>
+      <div id="files" class="files"></div>
+      <p class="privacy-line">Files are processed in this browser. Nothing is sent to an AI provider unless you choose to send it.</p>
+
+      <label class="field">Your observations <span class="opt">optional</span>
+        <textarea id="obs" rows="4" placeholder="What did you personally see? Rough notes are fine."></textarea>
+      </label>
+      <div class="two">
+        <label class="field">Letter purpose <span class="opt">optional</span><input id="purpose" placeholder="e.g. Dermatology research fellowship"></label>
+        <label class="field">Learner’s name <span class="opt">optional, becomes [name]</span><input id="lnName" autocomplete="off" placeholder="Found automatically if left blank"></label>
+      </div>
+      <div class="actions"><button class="primary big" id="btnPrepare" disabled>Prepare writing brief</button></div>
+    </section>
+
+    <!-- ============ BRIEF ============ -->
+    <section class="view hidden" id="v-brief">
+      <div class="strip">
+        <span id="stripText"></span>
+        <span class="strip-btns"><button class="small" id="btnPrivacy">Review privacy</button><button class="small" id="btnDocs">Manage documents</button></span>
+      </div>
+
+      <div class="card">
+        <h2>Points worth using</h2>
+        <div id="points"></div>
+        <button class="link" id="btnMore" hidden></button>
+      </div>
+
+      <div class="card">
+        <h2>Make it personal</h2>
+        <p class="hint">Your own observations make the letter. Answers become points labelled “Your observation”.</p>
+        <div id="qs"></div>
+      </div>
+
+      <div class="actions">
+        <button class="link" id="btnDlBrief">Download writing brief</button>
+        <button id="btnAI">Ask AI to help</button>
+        <button class="primary big" id="btnWrite">Start writing</button>
+      </div>
+    </section>
+
+    <!-- ============ PRIVACY REVIEW ============ -->
+    <section class="view hidden wide" id="v-privacy">
+      <div class="panel-head"><button class="back" data-back>← Back to brief</button><h2>Review removed details</h2></div>
+      <p class="hint">Assisted privacy review. Rules can miss things, especially distinctive stories, so read the text before sharing it.</p>
+      <div class="two">
+        <div class="card tight"><h3>Removed automatically</h3><div id="removedCats" class="chips"></div></div>
+        <div class="card tight"><h3>Please check <span id="checkCount" class="count"></span></h3><div id="checkList"></div></div>
+      </div>
+      <div class="card">
+        <div class="tabs" id="docTabs"></div>
+        <div class="doc-view" id="docView"></div>
+        <div class="row">
+          <span class="inline grow"><input id="addTerm" placeholder="Remove another word or phrase"><button id="btnAddTerm">Remove</button></span>
+          <button id="btnDlScrubbed">Download scrubbed text</button>
+        </div>
+        <details class="adv"><summary>Advanced settings</summary>
+          <div id="levels" class="levels"></div>
+          <div id="cats" class="cats"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ============ DOCUMENTS ============ -->
+    <section class="view hidden" id="v-docs">
+      <div class="panel-head"><button class="back" data-back>← Back to brief</button><h2>Documents</h2></div>
+      <div class="card"><div id="docRows"></div>
+        <div class="row"><label class="btn">Add documents<input type="file" id="fileIn2" multiple accept=".pdf,.docx,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label><button id="btnPaste2">Paste text</button></div>
+      </div>
+      <div class="card">
+        <label class="field">Your observations<textarea id="obs2" rows="4"></textarea></label>
+        <label class="field">Letter purpose<input id="purpose2"></label>
+        <label class="field">Learner’s name<input id="lnName2" autocomplete="off"></label>
+      </div>
+    </section>
+
+    <!-- ============ EDITOR ============ -->
+    <section class="view hidden wide" id="v-editor">
+      <div class="panel-head"><button class="back" data-back>← Back to brief</button><h2>Your letter</h2></div>
+      <div class="editor">
+        <div>
+          <textarea id="letter" placeholder="Start writing here. Placeholders like [name] can be filled in at the end."></textarea>
+          <div class="row">
+            <button id="btnFill">Fill in real names</button>
+            <button id="btnCopyLetter">Copy</button>
+            <button id="btnDlLetter">Download</button>
+          </div>
+        </div>
+        <aside>
+          <h3>Suggested structure</h3><ol id="structure" class="structure"></ol>
+          <h3>Your selected points</h3><div id="sidePoints"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============ AI ============ -->
+    <section class="view hidden" id="v-ai">
+      <div class="panel-head"><button class="back" data-back>← Back to brief</button><h2>Ask AI to help me strengthen this letter</h2></div>
+      <div class="card tight">
+        <div class="row">
+          <input id="aiKey" type="password" autocomplete="off" spellcheck="false" class="grow">
+          <span class="muted small" id="provLine"></span>
+        </div>
+        <details class="adv"><summary>More options</summary>
+          <div class="two">
+            <label class="field">Provider<select id="aiProvider"></select></label>
+            <label class="field">Model<input id="aiModel" autocomplete="off"></label>
+            <label class="field">Tone<select id="aiTone"></select></label>
+            <label class="field">Length (words)<input id="aiLen" type="number" min="150" max="1000" step="50" value="400"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="aiCompare"> Compare three tones side by side</label>
+          <label class="check"><input type="checkbox" id="aiRemember"> Remember my key in this browser</label>
+        </details>
+      </div>
+
+      <div class="choices" id="choices">
+        <button class="choice" id="btnCoach"><b>Ask me better questions</b><span>Recommended. 2–4 questions to find your best story.</span></button>
+        <button class="choice" id="btnDraft"><b>Draft from my approved points</b><span>One editable draft with claims to check.</span></button>
+        <button class="choice" id="btnPortable"><b>Copy a prompt for your own AI</b><span>Privacy-scrubbed, to paste into ChatGPT, Claude or another assistant. Nothing is sent from here.</span></button>
+      </div>
+
+      <div class="card hidden" id="coach"></div>
+      <div class="hidden" id="draftArea"></div>
+      <div class="card hidden" id="portable">
+        <h3>Prompt for your own AI</h3>
+        <p class="hint">Paste this into the AI you use. It asks you questions first, then drafts. Check your institution’s rules before pasting into a personal account.</p>
+        <textarea id="portableText" rows="14" spellcheck="false"></textarea>
+        <div class="row"><button class="primary" id="btnCopyPrompt">Copy prompt</button><button id="btnDlPrompt">Download</button></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- highlight menu in the privacy review -->
+  <div class="pop hidden" id="pop" role="menu"></div>
+
+  <dialog id="dlgPaste">
+    <form method="dialog" class="dlg">
+      <h2>Paste text</h2>
+      <textarea id="pasteText" rows="14" placeholder="Paste a personal statement, CV, evaluation…"></textarea>
+      <div class="btns end"><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary">Add</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgSend">
+    <form method="dialog" class="dlg">
+      <h2>Exactly what will be sent</h2>
+      <p class="hint">Untick or edit anything you don’t want to send. Check your institution’s rules, and the learner’s permission where education records are involved (FERPA). The provider’s own policy decides what it keeps: <a id="policyLink" target="_blank" rel="noopener noreferrer">read it</a>.</p>
+      <div id="sendBlock"></div>
+      <div id="sendItems" class="send-items"></div>
+      <label class="check"><input type="checkbox" id="sendDocs"> Also send the full scrubbed documents</label>
+      <div class="btns end">
+        <button value="privacy" formnovalidate>Back to privacy review</button>
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="ok" class="primary" id="sendOk">Send</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgShare">
+    <form method="dialog" class="dlg share-dlg">
+      <h2>Share this app</h2>
+      <div class="qr-big" id="qrBox"></div>
+      <div class="qr-url" id="qrUrl"></div>
+      <p class="hint">Point a phone camera at the code, then tap the link to open LetterSteward. Only the app is shared, never your documents or letters.</p>
+      <div class="btns center"><button type="button" id="copyUrl">Copy link</button><button type="button" id="sysShare" hidden>Share…</button><button type="button" id="dlQr">Download QR image</button><button type="button" id="toInstall">How to install</button></div>
+      <div class="btns end"><button value="ok" class="primary">Done</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgInstall">
+    <form method="dialog" class="dlg prose">
+      <h2>Install this app</h2>
+      <p id="instNow" hidden><button type="button" class="primary" id="doInstall">Install now</button></p>
+      <div class="tabs" id="instTabs"><button type="button" data-pl="pc">Computer</button><button type="button" data-pl="android">Android</button><button type="button" data-pl="ios">iPhone / iPad</button></div>
+      <ol data-pp="pc"><li><b>Chrome or Edge:</b> click the install icon at the right end of the address bar, or menu ⋮ → <i>Cast, save and share</i> → <i>Install page as app</i>.</li><li><b>Safari on Mac:</b> File → <i>Add to Dock</i>.</li><li>It opens in its own window and works offline.</li></ol>
+      <ol data-pp="android" hidden><li>Open the app in <b>Chrome</b>.</li><li>Tap <b>Install</b> when Chrome offers it, or menu ⋮ → <i>Add to Home screen</i> → <i>Install</i>.</li></ol>
+      <ol data-pp="ios" hidden><li>Open the app in <b>Safari</b>.</li><li>Tap <b>Share</b> (square with an arrow) → <i>Add to Home Screen</i> → <i>Add</i>.</li></ol>
+      <p class="muted small">Each device keeps its own data, and nothing is saved between sessions.</p>
+      <div class="btns end"><button value="ok" class="primary">Done</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgHelp">
+    <form method="dialog" class="dlg prose">
+      <h2>Privacy &amp; help</h2>
+      <ul>
+        <li><b>No server.</b> Files are read in this browser tab and kept only in memory. Closing the tab erases them.</li>
+        <li><b>Assisted privacy review, not a guarantee.</b> Rules remove names, contact details, IDs, addresses, cities, states, countries, schools, hospitals, dates, titles, publications, gender, demographics, age, visa status, patient details and personal health details. The learner becomes [name]. Rules can miss free-text clues, so review the text yourself.</li>
+        <li><b>The writing brief is built by rules</b>, not AI. Each point shows where it came from: your observation, the learner’s account, or third-party feedback.</li>
+        <li><b>AI is optional.</b> Before anything is sent you see exactly what goes: by default only your approved points and answers, never file names. With your LetterSteward password, requests go through the app’s own relay to Claude on Dr. Lin’s account; the key stays on the server and the relay stores nothing. You can use your own API key instead under More options. A prompt cannot control what a provider retains; its policy does.</li>
+        <li><b>Real names</b> can be filled back into your letter on this device only.</li>
+      </ul>
+      <div class="btns end"><button value="ok" class="primary">Close</button></div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/qrcode.js"></script>
+  <script src="vendor/pdf.min.js"></script>
+  <script src="vendor/mammoth.browser.min.js"></script>
+  <script src="engine/lists.js"></script>
+  <script src="engine/detect.js"></script>
+  <script src="engine/scrub.js"></script>
+  <script src="engine/summarize.js"></script>
+  <script src="engine/ai.js"></script>
+  <script src="app.js"></script>
+  <script src="shell.js"></script>
+</body>
+</html>

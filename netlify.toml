@@ -1,0 +1,5 @@
+# Static site: no build step. Publish the repository root.
+[build]
+  edge_functions = "netlify/edge-functions"
+  publish = "."
+  command = ""
