@@ -45,26 +45,59 @@
 
   <main>
     <!-- ============ START ============ -->
-    <section class="view" id="v-start">
-      <h1>Write a reference letter that sounds like you.</h1>
-      <p class="lede">Add the learner’s materials. LetterSteward prepares a private writing brief; you decide whether to use AI.</p>
-
-      <label class="drop" id="drop">
-        <input type="file" id="fileIn" multiple accept=".pdf,.docx,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
-        <b>Add documents</b><span>Personal statement, CV, evaluations, prior letters · PDF, DOCX or text</span>
-      </label>
-      <div class="under-drop"><button class="link" id="btnPaste">Paste text instead</button></div>
-      <div id="files" class="files"></div>
-      <p class="privacy-line">Files are processed in this browser. Nothing is sent to an AI provider unless you choose to send it.</p>
-
-      <label class="field">Your observations <span class="opt">optional</span>
-        <textarea id="obs" rows="4" placeholder="What did you personally see? Rough notes are fine."></textarea>
-      </label>
-      <div class="two">
-        <label class="field">Letter purpose <span class="opt">optional</span><input id="purpose" placeholder="e.g. Dermatology research fellowship"></label>
-        <label class="field">Learner’s name <span class="opt">optional, becomes [name]</span><input id="lnName" autocomplete="off" placeholder="Found automatically if left blank"></label>
+    <section class="view start-view" id="v-start">
+      <div class="start-hero">
+        <div class="hero-copy">
+          <div class="hero-eyebrow"><span class="hero-dot"></span> A thoughtful letter starts here</div>
+          <h1>Write a letter <em>only you</em> could write.</h1>
+          <p class="hero-long">Turn a learner’s CV, personal statement, and your own observations into a clear writing brief. Find the moments that make your recommendation memorable.</p>
+          <p class="hero-short">Add the learner’s materials and your notes. Get a private writing brief.</p>
+          <div class="hero-actions"><a class="btn hero-cta" href="#startWorkspace">Start a letter <span aria-hidden="true">→</span></a><span>AI help is there when you ask for it.</span></div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="hero-preview">
+            <div class="preview-top"><span class="preview-logo">✦</span><span>Your writing brief</span><span class="preview-lines">•••</span></div>
+            <div class="preview-rule"></div>
+            <div class="preview-kicker">POINTS WORTH USING</div>
+            <div class="preview-point"><span class="preview-mark"></span><div><strong>What you observed</strong><span>A moment that shows their strength</span></div></div>
+            <div class="preview-point"><span class="preview-mark second"></span><div><strong>What their materials say</strong><span>Background and motivation, with sources</span></div></div>
+            <div class="preview-question"><span>MAKE IT PERSONAL</span><strong>What did they do that stayed with you?</strong></div>
+          </div>
+          <img class="hero-avatar" src="icons/logo-96.png" alt="">
+        </div>
       </div>
-      <div class="actions"><button class="primary big" id="btnPrepare" disabled>Prepare writing brief</button></div>
+
+      <div class="start-flow" aria-label="How it works">
+        <div><span class="flow-number">01</span><span><strong>Add materials</strong><small>CV, statement, evaluations, or notes</small></span></div>
+        <div><span class="flow-number">02</span><span><strong>Find your points</strong><small>A concise brief with writing prompts</small></span></div>
+        <div><span class="flow-number">03</span><span><strong>Write your way</strong><small>On your own or with optional AI help</small></span></div>
+      </div>
+
+      <div class="start-workspace" id="startWorkspace">
+        <div class="start-heading"><div><span class="section-eyebrow">GET STARTED</span><h2>Bring the materials. We’ll help find the story.</h2></div><span class="start-time">No account needed</span></div>
+        <div class="start-grid">
+          <div class="card start-upload">
+            <div class="start-card-heading"><span class="start-card-icon" aria-hidden="true">↥</span><div><h3>1. Add learner materials</h3><p>Start with a document, a few notes, or both.</p></div></div>
+            <label class="drop" id="drop" tabindex="0" role="button" for="fileIn">
+              <input type="file" id="fileIn" multiple accept=".pdf,.docx,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+              <span class="drop-icon" aria-hidden="true">＋</span><b>Choose files or drop them here</b><span>Personal statement, CV, evaluations · PDF, DOCX, text</span>
+            </label>
+            <div class="under-drop"><button class="link" id="btnPaste">Paste text instead</button></div>
+            <div id="files" class="files"></div>
+          </div>
+          <div class="card start-context">
+            <div class="start-card-heading"><span class="start-card-icon pen" aria-hidden="true">✎</span><div><h3>2. Add your perspective</h3><p>Rough notes are enough. You can add more later.</p></div></div>
+            <label class="field">Your observations <span class="opt">optional</span>
+              <textarea id="obs" rows="5" placeholder="What did you personally see? A small moment, an unexpected strength, or feedback from your team..."></textarea>
+            </label>
+            <div class="two">
+              <label class="field">Letter purpose <span class="opt">optional</span><input id="purpose" placeholder="e.g. Research fellowship"></label>
+              <label class="field">Learner’s name <span class="opt">optional</span><input id="lnName" autocomplete="off" placeholder="Replaced with [name]"></label>
+            </div>
+          </div>
+        </div>
+        <div class="start-finish"><p class="privacy-line"><span aria-hidden="true">◇</span> Files are processed in this browser. Nothing goes to an AI provider unless you choose to send it.</p><button class="primary big" id="btnPrepare" disabled>Prepare writing brief</button></div>
+      </div>
     </section>
 
     <!-- ============ BRIEF ============ -->
