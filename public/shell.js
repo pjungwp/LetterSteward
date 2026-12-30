@@ -1,58 +1,20 @@
-/* LetterSteward — the header: downloads, share (QR code made on this device), install, and the avatar menu.
-   Same pattern as Dr. Lin's other apps. */
+/* LetterSteward — what the standard header (app-header.js) hands to the app: downloads, install, and forgetting the password. */
 (() => {
   'use strict';
   const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const app = () => window.LS_APP || { toast: m => alert(m), has: () => ({}) };
 
-  // popovers
-  const pops = $$('[data-pop]');
-  const closeAll = except => pops.forEach(b => { if (b === except) return; $('#' + b.dataset.pop).hidden = true; b.setAttribute('aria-expanded', 'false'); });
-  pops.forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const p = $('#' + b.dataset.pop), open = p.hidden; closeAll(b); p.hidden = !open; b.setAttribute('aria-expanded', String(open)); }));
-  document.addEventListener('click', e => { if (!e.target.closest('.hdr-pop')) closeAll(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
-
-  // the avatar falls back to initials if the photo is missing
-  $$('.avatar').forEach(img => { const f = () => img.parentElement.classList.add('noimg'); img.addEventListener('error', f); if (img.complete && !img.naturalWidth) f(); });
-
   // downloads reuse the buttons in each view, so the same privacy checks apply
-  $('#dlPop').addEventListener('click', e => {
-    const b = e.target.closest('[data-dl]'); if (!b) return; closeAll();
+  document.addEventListener('app-download', e => { e.preventDefault(); $('#dlgDownload').showModal(); });
+  $('#dlList').addEventListener('click', e => {
+    const b = e.target.closest('[data-dl]'); if (!b) return; $('#dlgDownload').close();
     const k = b.dataset.dl, has = app().has();
     if (k === 'install') return installNow();
     if (k === 'letter') return has.letter ? $('#btnDlLetter').click() : app().toast('Nothing written yet. Open Start writing from the brief.');
     if (!has.brief) return app().toast('Add documents or notes and prepare the writing brief first.');
     $(k === 'brief' ? '#btnDlBrief' : '#btnDlScrubbed').click();
   });
-  $('#mePop').addEventListener('click', e => {
-    const b = e.target.closest('[data-me]'); if (!b) return; closeAll();
-    ({ help: () => $('#dlgHelp').showModal(), install: () => installNow(), share: () => openShare(), new: () => $('#btnNew').click(), lock: () => { if (window.LS_LOCK) window.LS_LOCK.forget(); window.LS_APP.toast('Password forgotten on this device.'); } })[b.dataset.me]();
-  });
-
-  // share: a QR code drawn on this device, the link, and the system share sheet
-  const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
-  function openShare() {
-    const url = appUrl();
-    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('#qrBox').innerHTML = q.createSvgTag(8, 2); } catch (e) { $('#qrBox').textContent = 'QR code unavailable.'; }
-    $('#qrUrl').textContent = url.replace(/^https?:\/\//, '');
-    $('#sysShare').hidden = !navigator.share;
-    $('#dlgShare').showModal();
-  }
-  $('#shareBtn').addEventListener('click', openShare);
-  $('#copyUrl').addEventListener('click', async () => { try { await navigator.clipboard.writeText(appUrl()); app().toast('Link copied.'); } catch (e) { app().toast(appUrl()); } });
-  $('#sysShare').addEventListener('click', () => navigator.share({ title: 'LetterSteward', text: 'LetterSteward: a private writing brief for reference letters', url: appUrl() }).catch(() => {}));
-  $('#dlQr').addEventListener('click', () => {
-    const svg = $('#qrBox svg'); if (!svg) return;
-    const url = appUrl().replace(/^https?:\/\//, ''), img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas'), n = 900, pad = 60; c.width = n; c.height = n + 90;
-      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, pad, pad, n - 2 * pad, n - 2 * pad);
-      x.fillStyle = '#203653'; x.font = 'bold 34px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(url, n / 2, n + 30);
-      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'LetterSteward_QR.png'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); });
-    };
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
-  });
-  $('#toInstall').addEventListener('click', () => { $('#dlgShare').close(); openInstall(); });
+  $('#forgetPw').addEventListener('click', () => { if (window.LS_LOCK) window.LS_LOCK.forget(); $('app-header').dlg.close(); app().toast('Password forgotten on this device.'); });
 
   // install: one tap where the browser allows it, otherwise steps for this device
   let installEvt = null;

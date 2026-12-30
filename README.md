@@ -21,7 +21,7 @@ The app opens only with a password Dr. Lin hands out. AI requests then go throug
 People can still use their own key (More options → Provider), or **Copy a prompt for your own AI**, which builds a scrubbed, ready-to-paste prompt and sends nothing. On `localhost` the lock is skipped for development (add `?lock` to test it).
 
 ## Header
-Same pattern as Dr. Lin's other apps: a navy bar with New letter, **Downloads** (writing brief, scrubbed documents, my letter, install), **Share** (a QR code drawn on this device, plus copy link and a downloadable QR image), **?** for privacy and help, and the avatar menu. `shell.js` runs the header. `manifest.webmanifest` and `sw.js` make the app installable and usable offline. The service worker caches only the app's own files, never documents or letters.
+Dr. Lin's standard header from app-skins (`public/app-header.js`, copied unedited): the avatar goes home, then New letter, Text size, **Download** (writing brief, scrubbed documents, my letter, install), **Share** (QR code and link) and **About** (privacy, help, and forgetting the password). `shell.js` connects Download and install to the app. `manifest.webmanifest` and `sw.js` make the app installable and usable offline. The service worker caches only the app's own files, never documents or letters.
 
 ## Privacy design
 - Files are read and scrubbed in the browser and kept only in memory. Reloading the tab erases them.

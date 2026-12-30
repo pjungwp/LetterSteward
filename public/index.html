@@ -11,36 +11,26 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#203653">
   <link rel="stylesheet" href="styles.css">
+  <script src="app-header.js"></script>
   <script src="lock.js"></script>
 </head>
 <body>
   <header class="top">
-    <button class="brand" id="btnHome" title="Home"><img src="icons/logo-96.png" alt="" width="36" height="36"><span class="brand-text"><b>LetterSteward</b><span>Reference letter concierge</span></span></button>
-    <nav class="top-right" aria-label="App">
+    <app-header app-title="LetterSteward" logo="none" share-url="https://linslettersteward.netlify.app/" text-key="ls.text-size">
       <button class="top-new" id="btnNew" title="Start a new letter"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New letter</span></button>
-      <div class="hdr-pop-wrap"><button class="icon-btn" id="dlBtn" data-pop="dlPop" title="Downloads" aria-label="Downloads" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg></button>
-        <div class="hdr-pop" id="dlPop" hidden>
-          <div class="pop-h">Download</div>
-          <button data-dl="brief">Writing brief <span>scrubbed points and questions</span></button>
-          <button data-dl="scrubbed">Scrubbed documents <span>after your privacy review</span></button>
-          <button data-dl="letter">My letter <span>as written in the editor</span></button>
-          <hr>
-          <button data-dl="install">Install this app <span>works offline, on this device</span></button>
-        </div></div>
-      <button class="icon-btn" id="shareBtn" title="Share this app (QR code)" aria-label="Share this app"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2"/></svg></button>
-      <button class="icon-btn q" id="btnHelp" title="Privacy &amp; help" aria-label="Privacy and help">?</button>
-      <span class="tb-sep" aria-hidden="true"></span>
-      <div class="hdr-pop-wrap"><button class="me-btn" id="meBtn" data-pop="mePop" aria-haspopup="true" aria-expanded="false" title="About LetterSteward">
-        <span class="avatar-wrap"><img class="avatar" src="lin.png" alt=""><span class="avatar-fallback" aria-hidden="true">Dr.L</span></span><span class="me-c" aria-hidden="true">▾</span></button>
-        <div class="hdr-pop me-pop" id="mePop" hidden>
-          <div class="pop-id"><b>Dr. Lin</b><span class="small muted">● Local only. Files never leave this device unless you send them to AI.</span></div>
-          <button data-me="help">Privacy &amp; help</button>
-          <button data-me="install">Install this app</button>
-          <button data-me="share">Share this app</button>
-          <button data-me="new">Start a new letter</button>
-          <button data-me="lock">Forget the Lin’s Claude password</button>
-        </div></div>
-    </nav>
+      <div slot="about" class="prose">
+        <p>Turn a learner’s materials into a private writing brief for a reference letter. AI help is optional.</p>
+        <h3>Privacy &amp; help</h3>
+      <ul>
+        <li><b>No server.</b> Files are read in this browser tab and kept only in memory. Closing the tab erases them.</li>
+        <li><b>Assisted privacy review, not a guarantee.</b> Rules remove names, contact details, IDs, addresses, cities, states, countries, schools, hospitals, dates, titles, publications, gender, demographics, age, visa status, patient details and personal health details. The learner becomes [name]. Rules can miss free-text clues, so review the text yourself.</li>
+        <li><b>The writing brief is built by rules</b>, not AI. Each point shows where it came from: your observation, the learner’s account, or third-party feedback.</li>
+        <li><b>AI is optional.</b> Before anything is sent you see exactly what goes: by default only your approved points and answers, never file names. With “Lin’s Claude” (password from Dr. Lin), requests go through the app’s own relay to Claude on Dr. Lin’s account; the key stays on the server and the relay stores nothing. Everything else in the app works without a password. You can use your own API key instead under More options. A prompt cannot control what a provider retains; its policy does.</li>
+        <li><b>Real names</b> can be filled back into your letter on this device only.</li>
+      </ul>
+        <p><button type="button" id="forgetPw">Forget the Lin’s Claude password</button></p>
+      </div>
+    </app-header>
   </header>
 
   <main>
@@ -210,14 +200,17 @@
     </form>
   </dialog>
 
-  <dialog id="dlgShare">
-    <form method="dialog" class="dlg share-dlg">
-      <h2>Share this app</h2>
-      <div class="qr-big" id="qrBox"></div>
-      <div class="qr-url" id="qrUrl"></div>
-      <p class="hint">Point a phone camera at the code, then tap the link to open LetterSteward. Only the app is shared, never your documents or letters.</p>
-      <div class="btns center"><button type="button" id="copyUrl">Copy link</button><button type="button" id="sysShare" hidden>Share…</button><button type="button" id="dlQr">Download QR image</button><button type="button" id="toInstall">How to install</button></div>
-      <div class="btns end"><button value="ok" class="primary">Done</button></div>
+  <dialog id="dlgDownload">
+    <form method="dialog" class="dlg">
+      <h2>Download</h2>
+      <div class="dl-list" id="dlList">
+        <button type="button" data-dl="brief">Writing brief <span>scrubbed points and questions</span></button>
+        <button type="button" data-dl="scrubbed">Scrubbed documents <span>after your privacy review</span></button>
+        <button type="button" data-dl="letter">My letter <span>as written in the editor</span></button>
+        <hr>
+        <button type="button" data-dl="install">Install this app <span>works offline, on this device</span></button>
+      </div>
+      <div class="btns end"><button value="cancel">Close</button></div>
     </form>
   </dialog>
 
@@ -234,23 +227,8 @@
     </form>
   </dialog>
 
-  <dialog id="dlgHelp">
-    <form method="dialog" class="dlg prose">
-      <h2>Privacy &amp; help</h2>
-      <ul>
-        <li><b>No server.</b> Files are read in this browser tab and kept only in memory. Closing the tab erases them.</li>
-        <li><b>Assisted privacy review, not a guarantee.</b> Rules remove names, contact details, IDs, addresses, cities, states, countries, schools, hospitals, dates, titles, publications, gender, demographics, age, visa status, patient details and personal health details. The learner becomes [name]. Rules can miss free-text clues, so review the text yourself.</li>
-        <li><b>The writing brief is built by rules</b>, not AI. Each point shows where it came from: your observation, the learner’s account, or third-party feedback.</li>
-        <li><b>AI is optional.</b> Before anything is sent you see exactly what goes: by default only your approved points and answers, never file names. With “Lin’s Claude” (password from Dr. Lin), requests go through the app’s own relay to Claude on Dr. Lin’s account; the key stays on the server and the relay stores nothing. Everything else in the app works without a password. You can use your own API key instead under More options. A prompt cannot control what a provider retains; its policy does.</li>
-        <li><b>Real names</b> can be filled back into your letter on this device only.</li>
-      </ul>
-      <div class="btns end"><button value="ok" class="primary">Close</button></div>
-    </form>
-  </dialog>
-
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="vendor/qrcode.js"></script>
   <script src="vendor/pdf.min.js"></script>
   <script src="vendor/mammoth.browser.min.js"></script>
   <script src="engine/lists.js"></script>

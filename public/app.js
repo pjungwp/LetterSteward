@@ -31,29 +31,33 @@
     if (v === 'ai') renderAI();
     window.scrollTo(0, 0);
   }
-  // browser / phone back button moves one level up inside the app: panel -> brief -> start
+  // Browser / phone Back closes the open window, otherwise moves up inside the app: panel -> brief -> start.
+  // Only view names go in the browser history.
   const LEVEL = { start: 0, brief: 1 }, lvl = v => LEVEL[v] ?? 2;
-  const stack = ['start'];
-  history.replaceState({ ls: 'start' }, '');
+  let stack = [];
+  const trail = window.AppBack.screens({
+    at: () => ({ view: st.view }),
+    go: ({ view }) => {
+      if (view !== 'start' && !st.brief) return false;
+      show(view);
+      stack = stack.filter(x => x.n < history.state.n).concat({ v: view, n: history.state.n });
+    },
+    // close as Cancel, so Back never adds, sends or accepts anything
+    back: () => { const d = $$('dialog[open]').pop(); if (d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close('cancel'); },
+  });
+  stack.push({ v: 'start', n: history.state.n });
+  const showModal = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { this.returnValue = ''; showModal.call(this); trail.panel(); };
   function nav(v) {
     if (v !== 'start' && !st.brief) v = 'start';
-    const cur = stack[stack.length - 1];
+    const cur = stack[stack.length - 1].v;
     if (v === cur) return show(v);
-    if (lvl(v) > lvl(cur)) { stack.push(v); history.pushState({ ls: v }, ''); return show(v); }
-    const i = stack.lastIndexOf(v);
-    if (lvl(v) < lvl(cur) && i >= 0) { history.go(i - (stack.length - 1)); return; } // popstate shows it
-    stack[stack.length - 1] = v; history.replaceState({ ls: v }, ''); show(v);
+    const up = [...stack].reverse().find(x => x.v === v);
+    if (lvl(v) < lvl(cur) && up) { history.go(up.n - history.state.n); return; } // Back shows it
+    show(v); trail.moved(); stack.push({ v, n: history.state.n });
   }
-  window.addEventListener('popstate', e => {
-    const v = e.state && e.state.ls; if (!v) return;
-    const i = stack.lastIndexOf(v);
-    if (i >= 0) stack.length = i + 1; else stack.push(v);
-    document.querySelectorAll('dialog[open]').forEach(d => d.close());
-    show(v);
-  });
   $$('[data-back]').forEach(b => b.addEventListener('click', () => nav('brief')));
-  $('#btnHome').addEventListener('click', () => nav('start')); // home keeps everything; the Start page offers a way back to the brief
-  $('#btnHelp').addEventListener('click', () => $('#dlgHelp').showModal());
+  document.addEventListener('app-home', e => { e.preventDefault(); nav('start'); }); // home keeps everything; the Start page offers a way back to the brief
   $('#btnNew').addEventListener('click', () => {
     if ((st.docs.length || st.letter) && !confirm('Start a new letter? This erases the current documents, brief and letter from this page.')) return;
     st = fresh(); notes.length = 0; for (const id of ['#obs', '#purpose', '#lnName', '#obs2', '#purpose2', '#lnName2']) $(id).value = '';
